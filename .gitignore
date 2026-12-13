@@ -1,0 +1,13 @@
+# Secrets — never commit API keys or signing material
+.env
+*.keystore
+*.jks
+keystore.properties
+
+# Build output
+build/
+__pycache__/
+*.pyc
+
+# Local catalog backups
+server/data/*.bak*
