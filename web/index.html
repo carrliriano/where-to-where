@@ -31,7 +31,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-14-1730" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-14-1745" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -720,7 +720,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-14-1730"></script>
+    <script src="catalog-data.js?v=2026-12-14-1745"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -728,7 +728,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-14-1730";
+      var BUILD_DATE = "2026-12-14-1745";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it"];
       var LANG = "en";
       try {
@@ -2548,11 +2548,22 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         if (sheetReturnFocus && sheetReturnFocus.focus) sheetReturnFocus.focus();
         sheetReturnFocus = null;
       }
-      sheetBackdrop.addEventListener("click", closeSheet);
+      // Click-through guard: the backdrop hides the sheet on
+      // pointerdown, so the tap's click event is retargeted to
+      // whatever page element sits under the finger (a poster tile,
+      // the Donate pill) and would ALSO trigger it. Swallow any
+      // click that lands within half a second of a backdrop
+      // dismissal, at capture phase, before any page handler runs.
+      var swallowClickUntil = 0;
+      document.addEventListener("click", function (e) {
+        if (Date.now() < swallowClickUntil) { e.preventDefault(); e.stopPropagation(); }
+      }, true);
+      function armClickSwallow() { swallowClickUntil = Date.now() + 500; }
+      sheetBackdrop.addEventListener("click", function () { armClickSwallow(); closeSheet(); });
       // Close on the first touch of the dimmed area too, not only the
       // completed click — outside-tap-to-close should feel as instant
       // and reliable as the X (Carlos, Dec 12).
-      sheetBackdrop.addEventListener("pointerdown", function () { closeSheet(); });
+      sheetBackdrop.addEventListener("pointerdown", function () { armClickSwallow(); closeSheet(); });
       document.addEventListener("keydown", function (e) {
         if (e.key === "Escape") closeSheet();
       });
