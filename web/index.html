@@ -32,7 +32,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-14-2055" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-14-2105" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -147,6 +147,8 @@ a { color: var(--accent); }
 .filters-btn svg { flex: none; color: var(--muted); }
 .filters-btn .filters-count { margin-left: auto; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; border-radius: 999px; min-width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
 .filters-btn .filters-count[hidden] { display: none; }
+.filters > button { flex: 1 1 0; min-width: 0; margin-left: 0; justify-content: center; padding: 0 6px; font-size: 14px; }
+#filtersBtnLabel, #compareBtnLabel, #surpriseBtnLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filters-body .seg { display: flex; margin: 0 16px; }
 .filters-body .svc-filter { display: block; margin: 14px 16px 0; }
 .filters-body .svc-name { display: block; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; margin-bottom: 6px; white-space: nowrap; }
@@ -631,6 +633,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         <div class="filters">
           <button type="button" id="filtersBtn" class="filters-btn" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span id="filtersBtnLabel">Filters</span><span class="filters-count" id="filtersCount" hidden></span></button>
           <button type="button" id="compareBtn" class="filters-btn" aria-haspopup="dialog" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/></svg><span id="compareBtnLabel">Compare</span></button>
+          <button type="button" id="surpriseBtn" class="filters-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span id="surpriseBtnLabel">Surprise me</span></button>
           <button type="button" id="donateBtn" class="donate-btn" aria-expanded="false">Donate ❤️</button>
         </div>
         <div id="filtersDock" hidden>
@@ -747,7 +750,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-14-2055"></script>
+    <script src="catalog-data.js?v=2026-12-14-2105"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -755,7 +758,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-14-2055";
+      var BUILD_DATE = "2026-12-14-2105";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it"];
       var LANG = "en";
       try {
@@ -1311,12 +1314,12 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         return '<div class="recent-chips">' + RECENTS.map(function (r) { return '<button type="button" class="recent-chip" data-recent="' + esc(r) + '">' + esc(r) + "</button>"; }).join("") + "</div>" +
           '<button type="button" class="recents-clear" id="filtersRecentsClear">' + t2("clearRecents") + "</button>";
       }
-      function freeChipHtml() {
-        if (!HOME_COUNTRY) return "";
-        return '<div class="recents"><button type="button" class="free-chip" id="freeChip">' + t2("freeInCountry", { country: countryName(HOME_COUNTRY) }) + '</button><button type="button" class="free-chip" id="surpriseBtn">' + t2("surpriseMe") + "</button></div>";
-      }
       function surprisePick() {
-        if (!HOME_COUNTRY) return;
+        if (!HOME_COUNTRY) {
+          var any = TITLES.filter(function (t) { return t.offers || availableCountryCount(t) > 0; });
+          if (any.length) openSheet(any[Math.floor(Math.random() * any.length)], null);
+          return;
+        }
         var cands = TITLES.filter(function (t) {
           var cell = t.avail && t.avail[HOME_COUNTRY];
           return cell && (cell.f || []).length;
@@ -2083,7 +2086,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
           rowDefs.push([t2("trending"), list.slice(0, 40)]);
           rowDefs.push([t2("kindMovies"), list.filter(function (t) { return t.kind === "movie"; }).slice(0, 40)]);
           rowDefs.push([t2("kindTv"), list.filter(function (t) { return t.kind === "tv"; }).slice(0, 40)]);
-          grid.innerHTML = freeChipHtml() + recentsHtml() + rowDefs.map(function (r) {
+          grid.innerHTML = recentsHtml() + rowDefs.map(function (r) {
             return '<h3 class="row-h">' + r[0] + '</h3><div class="rail">' + r[1].map(tileHtml).join("") + "</div>";
           }).join("");
           if (rowNote) rowNote.hidden = true;
@@ -2137,8 +2140,6 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         render();
       });
       grid.addEventListener("click", function (e) {
-        if (e.target.closest("#freeChip")) { applyFreeInCountry(); return; }
-        if (e.target.closest("#surpriseBtn")) { surprisePick(); return; }
         if (e.target.closest("#recentsClear")) { clearRecents(); return; }
         var chip = e.target.closest("[data-recent]");
         if (!chip) return;
@@ -2296,6 +2297,11 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
           var closeBtn = document.getElementById("sheetClose");
           if (closeBtn) closeBtn.focus();
         });
+      })();
+      (function () {
+        var btn = document.getElementById("surpriseBtn");
+        if (!btn) return;
+        btn.addEventListener("click", function () { surprisePick(); });
       })();
       // Filters pop-up (Carlos, Dec 12): the toolbar's whole filter line is
       // now one "Filters" pill; the seg + selects live in a hidden dock and
@@ -2984,6 +2990,8 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         if (filtersBtnLabel) filtersBtnLabel.textContent = t2("filters");
         var compareBtnLabel = document.getElementById("compareBtnLabel");
         if (compareBtnLabel) compareBtnLabel.textContent = t2("compareBtn");
+        var surpriseBtnLabel = document.getElementById("surpriseBtnLabel");
+        if (surpriseBtnLabel) surpriseBtnLabel.textContent = t2("surpriseMe");
         var tmdbPanel = document.getElementById("tmdbPanel");
         if (tmdbPanel) tmdbPanel.setAttribute("aria-label", t2("tmdbPanelAria"));
         var tmdbHeading = document.getElementById("tmdbHeading");
