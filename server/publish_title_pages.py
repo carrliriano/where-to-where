@@ -19,7 +19,7 @@ OUT = HERE / "title-pages"
 GH = Path.home() / "workspace/custom-connectors/custom.github/bin/gh.py"
 REPO = "carrliriano/carrliriano.github.io"
 STATE = OUT / "published.json"
-SITE = "https://wheretowhere.org/where-to-where/"
+SITE = "https://wheretowhere.org/"
 # IndexNow (Bing/Yandex/DuckDuckGo discovery): the key is public by
 # design — it is hosted at KEY_LOCATION and proves the submissions
 # come from the site's owner. Best-effort: a failed ping never fails
@@ -96,8 +96,8 @@ def main():
     failures = []
     changed_urls = []
     uploaded = skipped = 0
-    targets = [(OUT / ("%s.html" % tid), "where-to-where/titles/%s.html" % tid) for tid in sorted(made)]
-    targets.append((OUT / "sitemap.xml", "where-to-where/sitemap.xml"))
+    targets = [(OUT / ("%s.html" % tid), "titles/%s.html" % tid) for tid in sorted(made)]
+    targets.append((OUT / "sitemap.xml", "sitemap.xml"))
     for local, remote in targets:
         if blob_sha(local) == remote_sha(remote):
             skipped += 1
@@ -105,18 +105,18 @@ def main():
         r = gh("put", REPO, remote, str(local), "Where to Where — title pages sync")
         if r.returncode == 0 and '"commit_sha"' in r.stdout:
             uploaded += 1
-            changed_urls.append(SITE + remote.split("/", 1)[1])
+            changed_urls.append(SITE + remote)
         else:
             failures.append(remote)
             print("FAILED upload:", remote, r.stdout[:200], r.stderr[:200])
 
     deleted = 0
     for tid in sorted(set(prev) - set(made)):
-        remote = "where-to-where/titles/%s.html" % tid
+        remote = "titles/%s.html" % tid
         r = gh("del", REPO, remote, "Where to Where — title pages sync (title left catalog)")
         if r.returncode == 0:
             deleted += 1
-            changed_urls.append(SITE + remote.split("/", 1)[1])
+            changed_urls.append(SITE + remote)
         else:
             failures.append(remote + " (delete)")
             print("FAILED delete:", remote, r.stdout[:200], r.stderr[:200])
