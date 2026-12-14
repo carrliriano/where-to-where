@@ -242,7 +242,7 @@ def build():
         page = PAGE.format(
             title_tag=html.escape("Where to watch %s (%s) — by country | Where to Where" % (title, year), quote=True),
             meta_desc=html.escape(meta_desc, quote=True),
-            canonical="%s/titles/%s.html" % (BASE, t["id"]),
+            canonical="%s/titles/%s" % (BASE, t["id"]),
             og_image=('<meta property="og:image" content="%s" />\n' % html.escape(poster, quote=True)) if poster else "",
             jsonld=jsonld,
             poster=('<img src="%s" alt="%s poster" />' % (html.escape(poster, quote=True), html.escape(title, quote=True))) if poster else "",
@@ -262,7 +262,7 @@ def build():
         made[t["id"]] = hashlib.sha256(page.encode("utf-8")).hexdigest()
 
     today = date.today().isoformat()
-    urls = ["%s/" % BASE] + ["%s/titles/%s.html" % (BASE, tid) for tid in sorted(made)]
+    urls = ["%s/" % BASE] + ["%s/titles/%s" % (BASE, tid) for tid in sorted(made)]
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u in urls:

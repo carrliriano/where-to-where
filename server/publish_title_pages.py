@@ -1,14 +1,18 @@
-#!/usr/bin/env python3
-"""Regenerate the per-title SEO pages and sync them to GitHub Pages.
+#!/home/hatch/workspace/tools/cfpages-venv/bin/python
+"""Regenerate the per-title SEO pages and publish the whole site to
+Cloudflare Pages (the site has been hosted there since Dec 14, 2026;
+the GitHub Pages repo it used before was deleted the same day).
 
-Change detection uses git blob SHAs: a file is uploaded only when its
-content differs from what the repo already holds, and pages for titles
-that left the catalog are deleted. State (the ids published last time)
-lives in title-pages/published.json. Exits non-zero if any upload or
-delete fails.
+Flow: gen_title_pages.build() -> diff title pages + sitemap against the
+last deployed hashes (kept in title-pages/deployed.json) to build the
+IndexNow change list -> deploy_pages.build_tree() + deploy() (whole-tree
+Direct Upload; Cloudflare dedupes unchanged blobs server-side) -> save
+state and ping IndexNow with the changed public URLs. Public title URLs
+are extensionless (Pages 308-redirects the .html form to the clean URL).
+Exits non-zero if the deployment fails.
 """
+import hashlib
 import json
-import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -16,18 +20,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "title-pages"
-GH = Path.home() / "workspace/custom-connectors/custom.github/bin/gh.py"
-REPO = "carrliriano/carrliriano.github.io"
-STATE = OUT / "published.json"
+STATE = OUT / "deployed.json"
 SITE = "https://wheretowhere.org/"
 # IndexNow (Bing/Yandex/DuckDuckGo discovery): the key is public by
 # design — it is hosted at KEY_LOCATION and proves the submissions
 # come from the site's owner. Best-effort: a failed ping never fails
 # the publish.
 INDEXNOW_KEY = "5a8d24280633ca4ff70c0e6ba9bc3699"
-# Turned on Dec 14, 2026: Carlos approved, and the first bulk
-# submission (105 urls) was accepted by Bing (HTTP 200) and Yandex
-# (HTTP 202) the same day.
 INDEXNOW_ENABLED = True
 KEY_LOCATION = "https://wheretowhere.org/%s.txt" % INDEXNOW_KEY
 
@@ -64,70 +63,42 @@ def indexnow_submit(urls):
     print("indexnow: all endpoints failed — continuing")
 
 
-def gh(*args):
-    r = subprocess.run(["python3", str(GH), *args], capture_output=True, text=True)
-    return r
-
-
-def blob_sha(path):
-    r = subprocess.run(["git", "hash-object", str(path)], capture_output=True, text=True)
-    return r.stdout.strip()
-
-
-def remote_sha(path):
-    r = gh("get", REPO, path)
-    if r.returncode != 0:
-        return None
-    try:
-        return json.loads(r.stdout[r.stdout.index("{"):])["sha"]
-    except Exception:
-        return None
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main():
     sys.path.insert(0, str(HERE))
     import gen_title_pages
+    import deploy_pages
     made = gen_title_pages.build()
 
     prev = {}
     if STATE.exists():
         prev = json.loads(STATE.read_text(encoding="utf-8"))
 
-    failures = []
+    current = {}
     changed_urls = []
-    uploaded = skipped = 0
-    targets = [(OUT / ("%s.html" % tid), "titles/%s.html" % tid) for tid in sorted(made)]
-    targets.append((OUT / "sitemap.xml", "sitemap.xml"))
-    for local, remote in targets:
-        if blob_sha(local) == remote_sha(remote):
-            skipped += 1
-            continue
-        r = gh("put", REPO, remote, str(local), "Where to Where — title pages sync")
-        if r.returncode == 0 and '"commit_sha"' in r.stdout:
-            uploaded += 1
-            changed_urls.append(SITE + remote)
-        else:
-            failures.append(remote)
-            print("FAILED upload:", remote, r.stdout[:200], r.stderr[:200])
+    for tid in sorted(made):
+        current["titles/" + tid] = digest(OUT / ("%s.html" % tid))
+    current["sitemap.xml"] = digest(OUT / "sitemap.xml")
+    for public_path, h in sorted(current.items()):
+        if prev.get(public_path) != h:
+            changed_urls.append(SITE + public_path)
+    for public_path in sorted(set(prev) - set(current)):
+        changed_urls.append(SITE + public_path)
+    if SITE + "sitemap.xml" in changed_urls:
+        changed_urls.append(SITE)
 
-    deleted = 0
-    for tid in sorted(set(prev) - set(made)):
-        remote = "titles/%s.html" % tid
-        r = gh("del", REPO, remote, "Where to Where — title pages sync (title left catalog)")
-        if r.returncode == 0:
-            deleted += 1
-            changed_urls.append(SITE + remote)
-        else:
-            failures.append(remote + " (delete)")
-            print("FAILED delete:", remote, r.stdout[:200], r.stderr[:200])
-
-    if not failures:
-        STATE.write_text(json.dumps(sorted(made), indent=1), encoding="utf-8")
-    print("title pages: %d uploaded, %d unchanged, %d deleted, %d failed"
-          % (uploaded, skipped, deleted, len(failures)))
-    if changed_urls and not failures and INDEXNOW_ENABLED:
+    deploy_pages.build_tree()
+    if not deploy_pages.deploy():
+        print("title pages: DEPLOYMENT FAILED")
+        return 1
+    STATE.write_text(json.dumps(current, indent=1), encoding="utf-8")
+    print("title pages: %d tracked, %d changed urls" % (len(current), len(changed_urls)))
+    if changed_urls and INDEXNOW_ENABLED:
         indexnow_submit(changed_urls)
-    return 1 if failures else 0
+    return 0
 
 
 if __name__ == "__main__":
