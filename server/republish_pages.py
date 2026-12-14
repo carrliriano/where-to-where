@@ -130,6 +130,7 @@ def to_embedded(title, existing):
         "overview": title.get("overview"),
         "poster": poster,
         "g": title.get("genres") or [],
+        "ol": title.get("original_language") or "",
         "source": "server",
         "jw": None,
         "avail": avail,
