@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         setContentView(web);
         if (savedInstanceState == null) {
-            web.loadUrl("https://carrliriano.github.io/where-to-where/");
+            web.loadUrl("https://wheretowhere.org/");
         } else {
             web.restoreState(savedInstanceState);
         }
