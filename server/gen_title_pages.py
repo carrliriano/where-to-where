@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PAGES = HERE / "pages-app"
 OUT = HERE / "title-pages"
-BASE = "https://wheretowhere.org/where-to-where"
+BASE = "https://wheretowhere.org"
 
 # Service search URLs, mirroring SVC_SEARCH in the app template
 # (only services whose public search URL was verified to resolve).
