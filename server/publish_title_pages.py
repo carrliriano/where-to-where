@@ -10,6 +10,8 @@ delete fails.
 import json
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -17,6 +19,37 @@ OUT = HERE / "title-pages"
 GH = Path.home() / "workspace/custom-connectors/custom.github/bin/gh.py"
 REPO = "carrliriano/carrliriano.github.io"
 STATE = OUT / "published.json"
+SITE = "https://carrliriano.github.io/where-to-where/"
+# IndexNow (Bing/Yandex/DuckDuckGo discovery): the key is public by
+# design — it is hosted at KEY_LOCATION and proves the submissions
+# come from the site's owner. Best-effort: a failed ping never fails
+# the publish.
+INDEXNOW_KEY = "5a8d24280633ca4ff70c0e6ba9bc3699"
+# Enabled Dec 14, 2026 only after Carlos approves the first submission
+# (the first attempt's approval prompt timed out unanswered).
+INDEXNOW_ENABLED = False
+KEY_LOCATION = "https://carrliriano.github.io/%s.txt" % INDEXNOW_KEY
+
+
+def indexnow_submit(urls):
+    if not urls:
+        return
+    payload = json.dumps({
+        "host": "carrliriano.github.io",
+        "key": INDEXNOW_KEY,
+        "keyLocation": KEY_LOCATION,
+        "urlList": urls[:10000],
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.indexnow.org/indexnow", data=payload, method="POST",
+        headers={"Content-Type": "application/json; charset=utf-8"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            print("indexnow: submitted %d urls -> HTTP %d" % (len(urls), resp.status))
+    except urllib.error.HTTPError as e:
+        print("indexnow: HTTP %d submitting %d urls (continuing)" % (e.code, len(urls)))
+    except Exception as e:
+        print("indexnow: failed (%s) — continuing" % e)
 
 
 def gh(*args):
@@ -49,6 +82,7 @@ def main():
         prev = json.loads(STATE.read_text(encoding="utf-8"))
 
     failures = []
+    changed_urls = []
     uploaded = skipped = 0
     targets = [(OUT / ("%s.html" % tid), "where-to-where/titles/%s.html" % tid) for tid in sorted(made)]
     targets.append((OUT / "sitemap.xml", "where-to-where/sitemap.xml"))
@@ -59,6 +93,7 @@ def main():
         r = gh("put", REPO, remote, str(local), "Where to Where — title pages sync")
         if r.returncode == 0 and '"commit_sha"' in r.stdout:
             uploaded += 1
+            changed_urls.append(SITE + remote.split("/", 1)[1])
         else:
             failures.append(remote)
             print("FAILED upload:", remote, r.stdout[:200], r.stderr[:200])
@@ -69,6 +104,7 @@ def main():
         r = gh("del", REPO, remote, "Where to Where — title pages sync (title left catalog)")
         if r.returncode == 0:
             deleted += 1
+            changed_urls.append(SITE + remote.split("/", 1)[1])
         else:
             failures.append(remote + " (delete)")
             print("FAILED delete:", remote, r.stdout[:200], r.stderr[:200])
@@ -77,6 +113,8 @@ def main():
         STATE.write_text(json.dumps(sorted(made), indent=1), encoding="utf-8")
     print("title pages: %d uploaded, %d unchanged, %d deleted, %d failed"
           % (uploaded, skipped, deleted, len(failures)))
+    if changed_urls and not failures and INDEXNOW_ENABLED:
+        indexnow_submit(changed_urls)
     return 1 if failures else 0
 
 
