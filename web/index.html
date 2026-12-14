@@ -32,7 +32,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-14-2309" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-14-2337" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -750,7 +750,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-14-2309"></script>
+    <script src="catalog-data.js?v=2026-12-14-2337"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -758,7 +758,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-14-2309";
+      var BUILD_DATE = "2026-12-14-2337";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it"];
       var LANG = "en";
       try {
@@ -2879,7 +2879,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
           if (basePath.charAt(basePath.length - 1) !== "/") basePath += "/";
           var link;
           if (sheetTitle.source !== "live" && sheetTitle.offers) {
-            link = location.origin + basePath + "titles/" + encodeURIComponent(sheetTitle.id) + ".html";
+            link = location.origin + basePath + "titles/" + encodeURIComponent(sheetTitle.id);
           } else if (sheetTitle.source !== "live") {
             link = location.origin + basePath + "?t=" + encodeURIComponent(sheetTitle.id);
           } else {
