@@ -129,6 +129,7 @@ def to_embedded(title, existing):
         "rating": title.get("rating"),
         "overview": title.get("overview"),
         "poster": poster,
+        "g": title.get("genres") or [],
         "source": "server",
         "jw": None,
         "avail": avail,
