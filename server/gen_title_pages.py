@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PAGES = HERE / "pages-app"
 OUT = HERE / "title-pages"
-BASE = "https://carrliriano.github.io/where-to-where"
+BASE = "https://wheretowhere.org/where-to-where"
 
 # Service search URLs, mirroring SVC_SEARCH in the app template
 # (only services whose public search URL was verified to resolve).
@@ -102,6 +102,7 @@ PAGE = """<!DOCTYPE html>
   .ov {{ color:#ddd5f5; font-size:15px; line-height:1.55; }}
   .cta {{ display:inline-block; margin:14px 0 6px; background:#6a4fd0; color:#fff; text-decoration:none; font-weight:600; padding:11px 18px; border-radius:999px; }}
   .stats {{ color:#a89ec7; font-size:14px; margin:10px 0 0; }}
+  .sum {{ color:#ddd5f5; font-size:15px; line-height:1.55; margin:12px 0 0; }}
   h2 {{ font-size:13px; text-transform:uppercase; letter-spacing:.02em; color:#a89ec7; margin:22px 0 6px; }}
   .row {{ display:flex; gap:12px; padding:8px 0; border-top:.5px solid #3a2f5c; }}
   .cname {{ flex:0 0 128px; font-weight:600; font-size:14px; }}
@@ -122,6 +123,7 @@ PAGE = """<!DOCTYPE html>
       <p class="ov">{overview}</p>
       <a class="cta" href="../?t={tid}">Open in Where to Where</a>
       <p class="stats">{stats}</p>
+      <p class="sum">{summary}</p>
     </div>
   </div>
   <h2>Every country, every way</h2>
@@ -174,6 +176,48 @@ def build():
                 continue
             rows.append('<div class="row"><span class="cname">%s</span><span class="cvals">%s</span></div>'
                         % (html.escape(names.get(c, c)), "<br />".join(lines)))
+        def svc_list(names, cap=3):
+            names = list(names)
+            if len(names) > cap:
+                return ", ".join(names[:cap]) + " and more"
+            if len(names) > 1:
+                return ", ".join(names[:-1]) + " and " + names[-1]
+            return names[0] if names else ""
+        rent_c = sum(1 for c in codes if (avail[c].get("r") or []))
+        buy_c = sum(1 for c in codes if (avail[c].get("b") or []))
+        clauses = []
+        if stream_c:
+            clauses.append("streaming in %d" % stream_c)
+        if free_c:
+            clauses.append("free in %d" % free_c)
+        if rent_c:
+            clauses.append("to rent in %d" % rent_c)
+        if buy_c:
+            clauses.append("to buy in %d" % buy_c)
+        summary = "%s (%s) is available in %d countries: %s." % (
+            title, year, len(codes),
+            (", ".join(clauses[:-1]) + " and " + clauses[-1]) if len(clauses) > 1 else (clauses[0] if clauses else "listed"))
+        us = avail.get("US")
+        if us:
+            def fam_list(names):
+                out = []
+                for n in names:
+                    f = svc_family(n)
+                    if f not in out:
+                        out.append(f)
+                return out
+            bits = []
+            if us.get("s"):
+                bits.append("streams on " + svc_list(fam_list(us["s"])))
+            if us.get("f"):
+                bits.append("is free on " + svc_list(fam_list(us["f"])))
+            if us.get("r"):
+                bits.append("rents on " + svc_list(fam_list(us["r"])))
+            if us.get("b"):
+                bits.append("can be bought on " + svc_list(fam_list(us["b"])))
+            if bits:
+                summary += " In the United States, it " + "; ".join(bits) + "."
+        summary = html.escape(summary)
         stats = "%d countries listed &middot; streams in %d" % (len(codes), stream_c)
         if free_c:
             stats += " &middot; free in %d" % free_c
@@ -209,6 +253,7 @@ def build():
             overview=html.escape(heavy_e.get("overview") or ""),
             tid=html.escape(t["id"], quote=True),
             stats=stats,
+            summary=summary,
             rows="\n  ".join(rows),
             checked=html.escape(checked),
         )

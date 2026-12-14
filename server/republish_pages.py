@@ -81,7 +81,7 @@ PALETTE = [
     "#7c2d12", "#7f1d1d", "#9d174d", "#b45309", "#be185d",
 ]
 
-RENDER_URL = "https://where-to-where.onrender.com"
+API_URL = "https://api.wheretowhere.org"
 REF_BLOCK = "var SERVER_TITLES = window.WTW_CATALOG || [];"
 
 
@@ -354,7 +354,7 @@ def main():
     if len(ids) != len(set(ids)):
         dupes = sorted({i for i in ids if ids.count(i) > 1})
         errors.append(f"embedded ids not unique: {dupes[:5]}")
-    if RENDER_URL not in template:
+    if API_URL not in template:
         errors.append("live-server URL missing from template")
 
     head, tail = template[:block_start], template[block_end:]

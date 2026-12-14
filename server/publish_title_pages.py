@@ -19,7 +19,7 @@ OUT = HERE / "title-pages"
 GH = Path.home() / "workspace/custom-connectors/custom.github/bin/gh.py"
 REPO = "carrliriano/carrliriano.github.io"
 STATE = OUT / "published.json"
-SITE = "https://carrliriano.github.io/where-to-where/"
+SITE = "https://wheretowhere.org/where-to-where/"
 # IndexNow (Bing/Yandex/DuckDuckGo discovery): the key is public by
 # design — it is hosted at KEY_LOCATION and proves the submissions
 # come from the site's owner. Best-effort: a failed ping never fails
@@ -29,14 +29,14 @@ INDEXNOW_KEY = "5a8d24280633ca4ff70c0e6ba9bc3699"
 # submission (105 urls) was accepted by Bing (HTTP 200) and Yandex
 # (HTTP 202) the same day.
 INDEXNOW_ENABLED = True
-KEY_LOCATION = "https://carrliriano.github.io/%s.txt" % INDEXNOW_KEY
+KEY_LOCATION = "https://wheretowhere.org/%s.txt" % INDEXNOW_KEY
 
 
 def indexnow_submit(urls):
     if not urls:
         return
     payload = json.dumps({
-        "host": "carrliriano.github.io",
+        "host": "wheretowhere.org",
         "key": INDEXNOW_KEY,
         "keyLocation": KEY_LOCATION,
         "urlList": urls[:10000],
