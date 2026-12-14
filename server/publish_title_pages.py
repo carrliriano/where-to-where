@@ -25,9 +25,10 @@ SITE = "https://carrliriano.github.io/where-to-where/"
 # come from the site's owner. Best-effort: a failed ping never fails
 # the publish.
 INDEXNOW_KEY = "5a8d24280633ca4ff70c0e6ba9bc3699"
-# Enabled Dec 14, 2026 only after Carlos approves the first submission
-# (the first attempt's approval prompt timed out unanswered).
-INDEXNOW_ENABLED = False
+# Turned on Dec 14, 2026: Carlos approved, and the first bulk
+# submission (105 urls) was accepted by Bing (HTTP 200) and Yandex
+# (HTTP 202) the same day.
+INDEXNOW_ENABLED = True
 KEY_LOCATION = "https://carrliriano.github.io/%s.txt" % INDEXNOW_KEY
 
 
@@ -40,16 +41,27 @@ def indexnow_submit(urls):
         "keyLocation": KEY_LOCATION,
         "urlList": urls[:10000],
     }).encode("utf-8")
-    req = urllib.request.Request(
-        "https://api.indexnow.org/indexnow", data=payload, method="POST",
-        headers={"Content-Type": "application/json; charset=utf-8"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            print("indexnow: submitted %d urls -> HTTP %d" % (len(urls), resp.status))
-    except urllib.error.HTTPError as e:
-        print("indexnow: HTTP %d submitting %d urls (continuing)" % (e.code, len(urls)))
-    except Exception as e:
-        print("indexnow: failed (%s) — continuing" % e)
+    # api.indexnow.org itself never answers from this network (reads
+    # hang past 60s), but IndexNow is a shared protocol: a submission
+    # accepted by any participating engine is shared with the rest.
+    # Bing answers fast and is the engine that matters here.
+    for endpoint in ("https://www.bing.com/indexnow",
+                     "https://yandex.com/indexnow",
+                     "https://api.indexnow.org/indexnow"):
+        req = urllib.request.Request(
+            endpoint, data=payload, method="POST",
+            headers={"Content-Type": "application/json; charset=utf-8"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                print("indexnow: submitted %d urls via %s -> HTTP %d"
+                      % (len(urls), endpoint.split("/")[2], resp.status))
+                return
+        except urllib.error.HTTPError as e:
+            print("indexnow: %s -> HTTP %d (continuing)" % (endpoint.split("/")[2], e.code))
+            return
+        except Exception as e:
+            print("indexnow: %s failed (%s) — trying next" % (endpoint.split("/")[2], e))
+    print("indexnow: all endpoints failed — continuing")
 
 
 def gh(*args):
