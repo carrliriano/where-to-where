@@ -5,21 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="description" content="Where to Where — where a movie or show streams, rents, buys, or plays free in every country. Catalog: TMDB via your Where to Where server, refreshed daily (this build: 2026-12-14). Search also queries TMDB live, in realtime, through the same server for any other title." />
-    <link rel="canonical" href="https://carrliriano.github.io/where-to-where/" />
+    <link rel="canonical" href="https://wheretowhere.org/where-to-where/" />
     <meta name="google-site-verification" content="wN349_dUwBHGLUYRmqjw4z4BlqJdEv3LULIX-gcch5s" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Where to Where","url":"https://carrliriano.github.io/where-to-where/","applicationCategory":"EntertainmentApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Find where a movie or TV show streams, rents, buys, or plays free in every country."}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Where to Where","url":"https://wheretowhere.org/where-to-where/","applicationCategory":"EntertainmentApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Find where a movie or TV show streams, rents, buys, or plays free in every country."}</script>
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I find where a movie or show is streaming in my country?", "acceptedAnswer": {"@type": "Answer", "text": "Type the title in the search box. Where to Where lists every country where it can be streamed, watched free, rented or bought. Pin your country in Filters and it moves to the top of every title's page."}}, {"@type": "Question", "name": "Is Where to Where free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes — completely free, with no account and no sign-up."}}, {"@type": "Question", "name": "Why is a movie on Netflix in one country but not in mine?", "acceptedAnswer": {"@type": "Answer", "text": "Streaming rights are licensed country by country, so the same title can sit on different services — or nowhere — depending on where you live. Where to Where shows that whole map in one place."}}, {"@type": "Question", "name": "Where does the availability data come from?", "acceptedAnswer": {"@type": "Answer", "text": "Title data comes from TMDB and watch-provider listings from JustWatch (via TMDB), cross-checked against Movie of the Night. The catalog refreshes daily, and live searches check TMDB in real time."}}]}</script>
     <meta property="og:title" content="Where to Where — find where any movie or show streams" />
     <meta property="og:description" content="See where any movie or TV show is streaming, free, for rent or to buy — country by country." />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://carrliriano.github.io/where-to-where/" />
-    <meta property="og:image" content="https://carrliriano.github.io/where-to-where/icon-512.png" />
+    <meta property="og:url" content="https://wheretowhere.org/where-to-where/" />
+    <meta property="og:image" content="https://wheretowhere.org/where-to-where/icon-512.png" />
     <meta property="og:image:width" content="512" />
     <meta property="og:image:height" content="512" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Where to Where — find where any movie or show streams" />
     <meta name="twitter:description" content="See where any movie or TV show is streaming, free, for rent or to buy — country by country." />
-    <meta name="twitter:image" content="https://carrliriano.github.io/where-to-where/icon-512.png" />
+    <meta name="twitter:image" content="https://wheretowhere.org/where-to-where/icon-512.png" />
     <meta name="theme-color" content="#150f24" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -32,7 +32,7 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-14-2105" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-14-2250" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -750,7 +750,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-14-2105"></script>
+    <script src="catalog-data.js?v=2026-12-14-2250"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -758,7 +758,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-14-2105";
+      var BUILD_DATE = "2026-12-14-2250";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it"];
       var LANG = "en";
       try {
@@ -1564,7 +1564,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // one. Services only one source reports are marked "1 source" in the
       // table. Nothing runs until the server says the second source is
       // configured, and a failed check changes nothing on screen.
-      var XCHECK_BASE = "https://where-to-where.onrender.com";
+      var XCHECK_BASE = "https://api.wheretowhere.org";
       var SVC_ALIAS = { disney: "disneyplus", appletv: "appletvplus", primevideo: "amazonprimevideo", amazonvideo: "amazonprimevideo", hbomax: "max", paramount: "paramountplus", peacockpremium: "peacock", googleplay: "googleplaymovies" };
       function normSvc(name) {
         var k = String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -3543,7 +3543,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       (function () {
         var I = window.WTW_I18N;
         function tt(key, vars) { return I.t(key, vars); }
-        var BASE = "https://where-to-where.onrender.com";
+        var BASE = "https://api.wheretowhere.org";
         var TIMEOUT_MS = 30000;
         var panel = document.getElementById("tmdbPanel");
         var statusEl = document.getElementById("tmdbStatus");
