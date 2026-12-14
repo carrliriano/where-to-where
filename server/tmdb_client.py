@@ -36,6 +36,7 @@ def search(query, media_type="multi"):
             "rating": r.get("vote_average"),
             "overview": (r.get("overview") or "")[:400],
             "poster": ("https://image.tmdb.org/t/p/w342" + r["poster_path"]) if r.get("poster_path") else None,
+            "genres": r.get("genre_ids") or [],
         })
     return out
 
@@ -64,6 +65,7 @@ def trending(limit=20):
             "rating": r.get("vote_average"),
             "overview": (r.get("overview") or "")[:400],
             "poster": ("https://image.tmdb.org/t/p/w342" + r["poster_path"]) if r.get("poster_path") else None,
+            "genres": r.get("genre_ids") or [],
         })
     return out
 
@@ -81,6 +83,7 @@ def _listed(media_type, endpoint, pages):
                 "rating": r.get("vote_average"),
                 "overview": (r.get("overview") or "")[:400],
                 "poster": ("https://image.tmdb.org/t/p/w342" + r["poster_path"]) if r.get("poster_path") else None,
+            "genres": r.get("genre_ids") or [],
             })
     return out
 
