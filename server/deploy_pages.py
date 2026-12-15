@@ -35,7 +35,7 @@ def build_tree():
     (TREE / "titles").mkdir(parents=True)
     for name in APP_FILES:
         shutil.copy2(HERE / "pages-app" / name, TREE / name)
-    for name in ("robots.txt", "llms.txt"):
+    for name in ("robots.txt", "llms.txt", "privacy.html", "ads.txt"):
         shutil.copy2(HERE / "root-files" / name, TREE / name)
     key = (HERE / "title-pages" / "indexnow-key.txt").read_text(encoding="utf-8").strip()
     shutil.copy2(HERE / "title-pages" / "indexnow-key.txt", TREE / ("%s.txt" % key))

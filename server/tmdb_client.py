@@ -97,3 +97,35 @@ def popular(media_type, pages=1):
 
 def top_rated(media_type, pages=1):
     return _listed(media_type, "top_rated", pages)
+
+
+def discover_free(region, media_type, pages=1):
+    """Most popular titles watchable for free (ad-supported or free
+    tiers) in one region, via TMDB discover watch-provider filters."""
+    out = []
+    for page in range(1, pages + 1):
+        data = get(f"/discover/{media_type}", {
+            "watch_region": region,
+            "with_watch_monetization_types": "free",
+            "sort_by": "popularity.desc",
+            "page": page,
+        })
+        for r in data.get("results", []):
+            out.append({
+                "id": r.get("id"),
+                "media_type": media_type,
+                "title": r.get("title") or r.get("name"),
+                "year": (r.get("release_date") or r.get("first_air_date") or "")[:4],
+                "rating": r.get("vote_average"),
+                "overview": (r.get("overview") or "")[:400],
+                "poster": ("https://image.tmdb.org/t/p/w342" + r["poster_path"]) if r.get("poster_path") else None,
+                "genres": r.get("genre_ids") or [],
+                "original_language": r.get("original_language") or "",
+            })
+    return out
+
+def popular(media_type, pages=1):
+    return _listed(media_type, "popular", pages)
+
+def top_rated(media_type, pages=1):
+    return _listed(media_type, "top_rated", pages)

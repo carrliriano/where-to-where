@@ -25,6 +25,8 @@ FULL_LIMIT = 1500
 POPULAR_PAGES = 3  # 60 popular movies + 60 popular TV: rows need 40 each
 TOP_RATED_PAGES = 0  # top-rated no longer sourced (Dec 12 trim)
 PER_PAGE = 20
+FREE_REGIONS = ["US", "GB", "CA", "AU", "ES", "MX", "BR", "AR", "UY", "DE", "FR", "IT"]
+FREE_CAP = 120  # max NEW titles the free source may add per refresh
 LITE_OVERVIEW_CHARS = 200
 
 
@@ -65,6 +67,23 @@ def main(full_limit=FULL_LIMIT, popular_pages=POPULAR_PAGES,
     # Trending row takes the head of the list), then popular movies,
     # then popular TV. Dedupe keeps the first occurrence.
     pool = _dedupe(tmdb_client.trending(20) + pop_m + pop_t, seen)
+    # Free-row enrichment (Carlos, Dec 14, 2026): the trimmed catalog
+    # held only a handful of free titles per country, so the "Free in
+    # {country}" homepage row could not fill or scroll. Pull the most
+    # popular free (ad-supported / free-tier) titles per key region
+    # and add up to FREE_CAP titles the base pool does not already
+    # have; each still gets providers for every country, so one
+    # region's free hits enrich every country's row.
+    free_lists = []
+    for region in FREE_REGIONS:
+        for kind in ("movie", "tv"):
+            try:
+                free_lists.append(tmdb_client.discover_free(region, kind))
+            except Exception as e:
+                print(f"free discover skip {region} {kind}: {e}")
+    free_new = _dedupe(_round_robin(free_lists), seen)[:FREE_CAP]
+    pool += free_new
+    print(f"free enrichment: +{len(free_new)} titles")
     catalog = []
     for t in pool[:full_limit]:
         try:

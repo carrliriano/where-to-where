@@ -272,8 +272,47 @@ def main():
         le = {k: v for k, v in e.items() if k not in ("avail", "overview")}
         le["avail"] = {}  # the client assumes avail always exists (lite did this too)
         le["offers"] = offers
+        # fc: countries where this title is free. Baked into the light
+        # entry so the "Free in {country}" rail can render at first
+        # paint instead of waiting for the heavy merge (Dec 14, 2026).
+        le["fc"] = sorted(cc for cc, cell in src.items() if cell.get("f"))
         le["heavy"] = True
         light.append(le)
+
+    # Dictionary encoding (Dec 14, 2026): service names repeat
+    # thousands of times across titles and countries, and they were
+    # most of the heavy file's bytes. Ship each name once in "d"
+    # (most frequent first) and let avail cells reference indexes
+    # under "t"; the client decodes during the heavy merge, so the
+    # merged catalog is byte-identical to before. Verification below
+    # runs against heavy_check, the decoded form of heavy_out.
+    from collections import Counter
+    _counts = Counter()
+    for _hd in heavy.values():
+        for _cell in (_hd.get("avail") or {}).values():
+            for _names in _cell.values():
+                _counts.update(_names)
+    svc_dict = [n for n, _c in sorted(_counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    svc_index = {n: i for i, n in enumerate(svc_dict)}
+    def _enc(avail):
+        return {cc: {w: [svc_index[n] for n in names] for w, names in cell.items()}
+                for cc, cell in avail.items()}
+    def _dec(enc_avail):
+        return {cc: {w: [svc_dict[i] for i in idxs] for w, idxs in cell.items()}
+                for cc, cell in enc_avail.items()}
+    heavy_enc = {}
+    for _tid, _hd in heavy.items():
+        _e = {"overview": _hd.get("overview")}
+        if "avail" in _hd:
+            _e["avail"] = _enc(_hd["avail"])
+        heavy_enc[_tid] = _e
+    heavy_out = {"d": svc_dict, "t": heavy_enc}
+    heavy_check = {}
+    for _tid, _e in heavy_enc.items():
+        _c = {"overview": _e.get("overview")}
+        if "avail" in _e:
+            _c["avail"] = _dec(_e["avail"])
+        heavy_check[_tid] = _c
 
     # --- verification before writing anything ---
     errors = []
@@ -326,7 +365,7 @@ def main():
     for le, e, t in zip(light, embedded, titles):
         if le.get("avail") != {} or "overview" in le:
             errors.append(f"{e['title']}: light entry must carry avail {{}} and no overview")
-        hd = heavy.get(e["id"])
+        hd = heavy_check.get(e["id"])
         if hd is None:
             errors.append(f"{e['title']}: missing heavy entry")
             continue
@@ -338,7 +377,7 @@ def main():
         elif hd.get("avail") != e["avail"]:
             errors.append(f"{e['title']}: heavy avail mismatch")
         for k, v in le.items():
-            if k in ("offers", "heavy", "avail"):
+            if k in ("offers", "heavy", "avail", "fc"):
                 continue
             if e.get(k) != v:
                 errors.append(f"{e['title']}: light field {k} mismatch")
@@ -348,6 +387,9 @@ def main():
                    for cell in src.values())
         if le.get("offers") != want:
             errors.append(f"{e['title']}: offers flag wrong")
+        want_fc = sorted(cc for cc, cell in src.items() if cell.get("f"))
+        if le.get("fc") != want_fc:
+            errors.append(f"{e['title']}: fc list wrong")
         if le.get("heavy") is not True:
             errors.append(f"{e['title']}: heavy flag missing")
     ids = [e["id"] for e in embedded]
@@ -380,11 +422,11 @@ def main():
         light, ensure_ascii=False, separators=(",", ":")) + ";\n"
 
     heavy_js = "window.WTW_CATALOG_HEAVY = " + json.dumps(
-        heavy, ensure_ascii=False, separators=(",", ":")) + ";\n"
+        heavy_out, ensure_ascii=False, separators=(",", ":")) + ";\n"
     try:
         rt = json.loads(
             heavy_js[len("window.WTW_CATALOG_HEAVY = "):-2])
-        if rt != heavy:
+        if rt != heavy_out:
             errors.append("catalog-heavy.js does not round-trip")
     except Exception as exc:  # noqa: BLE001
         errors.append(f"catalog-heavy.js unparseable: {exc}")
