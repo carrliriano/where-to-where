@@ -2,7 +2,7 @@
 
 **Search any movie or TV show and see where it streams, rents, buys, or plays free — in every country.**
 
-🔎 **Live demo: https://carrliriano.github.io/where-to-where/**
+🔎 **Live demo: https://wheretowhere.org/**
 
 Streaming catalogs are different in every country. A film that's on Netflix in
 Canada might be on Max in Spain, free with ads in the US, and unavailable in
