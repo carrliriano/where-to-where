@@ -33,9 +33,10 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-15-0236" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-15-0336" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://image.tmdb.org" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet" />
     <style>
@@ -771,7 +772,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-15-0236"></script>
+    <script src="catalog-data.js?v=2026-12-15-0336"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -779,7 +780,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-15-0236";
+      var BUILD_DATE = "2026-12-15-0336";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it"];
       var LANG = "en";
       try {
@@ -2004,9 +2005,10 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // taps — including taps meant to close a pop-up (Dec 12). It now
       // runs as a serialized chain of small slices; a second request
       // while one is running just queues one more pass.
-      var rebuildBusy = false, rebuildPending = false, rebuildNeedCanon = false;
-      function scheduleRebuild(needCanon) {
+      var rebuildBusy = false, rebuildPending = false, rebuildNeedCanon = false, rebuildForceRender = false;
+      function scheduleRebuild(needCanon, backgroundOnly) {
         if (needCanon) rebuildNeedCanon = true;
+        if (!backgroundOnly) rebuildForceRender = true;
         if (rebuildBusy) { rebuildPending = true; return; }
         runRebuild();
       }
@@ -2015,6 +2017,8 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         rebuildPending = false;
         var withCanon = rebuildNeedCanon;
         rebuildNeedCanon = false;
+        var forceRender = rebuildForceRender;
+        rebuildForceRender = false;
         var steps = [];
         if (withCanon) steps.push(buildServiceCanonChunked);
         steps.push(buildServiceOptionsChunked);
@@ -2023,10 +2027,20 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
           var s = steps.shift();
           if (s) { s(next); return; }
           setTimeout(function () {
-            render();
-            if (!sheetEl.hidden) {
-              if (sheetIsFilters) { moveFilters(false); sheetContent.innerHTML = filtersSheetHtml(); moveFilters(true); refreshFiltersNote(); }
-              else if (sheetTitle) sheetContent.innerHTML = sheetBodyHtml(sheetTitle);
+            var sheetOpen = !sheetEl.hidden;
+            // A background merge on the untouched idle home changes
+            // nothing visible (the Free rail already renders from the
+            // baked fc lists) — repainting anyway was the background-
+            // load glitch: posters flickered and every rail's scroll
+            // snapped back to the start (Dec 14, 2026).
+            var gridStale = filtersActive() || !!state.q.trim() || state.kind !== "all" ||
+              !!state.genre || !!state.decade || !!state.olang;
+            if (forceRender || sheetOpen || gridStale) {
+              render();
+              if (sheetOpen) {
+                if (sheetIsFilters) { moveFilters(false); sheetContent.innerHTML = filtersSheetHtml(); moveFilters(true); refreshFiltersNote(); }
+                else if (sheetTitle) sheetContent.innerHTML = sheetBodyHtml(sheetTitle);
+              }
             }
             rebuildBusy = false;
             if (rebuildPending) runRebuild();
@@ -2034,7 +2048,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         })();
       }
       function afterDataMerge() {
-        scheduleRebuild(true);
+        scheduleRebuild(true, true);
         if (sheetIsCompare) { var cr = document.getElementById("cmpResults"); if (cr) cr.innerHTML = compareResultsHtml(); }
       }
       function decadeOf(year) {
@@ -2096,21 +2110,31 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         return html + "</button>";
       }
       function adsOn() { return ADS_ENABLED || /[?&]ads=1(&|$)/.test(location.search); }
+      var adSpots = {}; // rail index -> ad position, rolled once per session
       function maybeInsertAdTile() {
         if (!adsOn()) return;
-        var rails = grid.querySelectorAll(".rail");
-        var candidates = [];
-        rails.forEach(function (r) { if (r.children.length >= 6) candidates.push(r); });
-        if (!candidates.length) return;
-        var rail = candidates[Math.floor(Math.random() * candidates.length)];
-        var pos = 1 + Math.floor(Math.random() * (rail.children.length - 1)); // never first, always between titles
-        var ad = document.createElement("div");
-        ad.className = "tile ad-tile";
-        ad.innerHTML = '<span class="ad-label">' + esc(t2("adLabel")) + '</span><ins class="adsbygoogle ad-box" style="display:inline-block;width:128px;height:192px" data-ad-client="' + AD_CLIENT + '" data-ad-slot="' + AD_SLOT + '"></ins>';
-        rail.insertBefore(ad, rail.children[pos]);
-        try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+        // One ad tile per rail on each load (Carlos, Dec 14, 2026):
+        // every rail with at least 6 posters gets exactly one, at a
+        // random interior position (never first, always between titles).
+        grid.querySelectorAll(".rail").forEach(function (rail, railIdx) {
+          if (rail.children.length < 6) return;
+          // Roll the position once per rail per session and reuse it on
+          // re-renders (the heavy-merge repaint used to move the tile).
+          // Rails are direct children of the grid in a stable order, so
+          // the rail's index is its identity across repaints.
+          var key = "rail" + railIdx;
+          if (!(key in adSpots)) adSpots[key] = 1 + Math.floor(Math.random() * (rail.children.length - 1));
+          var pos = Math.min(adSpots[key], rail.children.length - 1);
+          var ad = document.createElement("div");
+          ad.className = "tile ad-tile";
+          ad.innerHTML = '<span class="ad-label">' + esc(t2("adLabel")) + '</span><ins class="adsbygoogle ad-box" style="display:inline-block;width:128px;height:192px" data-ad-client="' + AD_CLIENT + '" data-ad-slot="' + AD_SLOT + '"></ins>';
+          rail.insertBefore(ad, rail.children[pos]);
+          try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+        });
       }
       function render() {
+        var railScroll = [];
+        grid.querySelectorAll(".rail").forEach(function (r) { railScroll.push(r.scrollLeft); });
         if (filtersActive()) { loadExtraProviders(); loadHeavyCatalog(); }
         var list = visibleTitles();
         var availableCountAll = TITLES.filter(function (t) { return availableCountryCount(t) > 0 || !!t.offers; }).length;
@@ -2183,6 +2207,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
             document.getElementById("emptyBody").textContent = t2("emptyTry");
           }
         }
+        if (railScroll.length) grid.querySelectorAll(".rail").forEach(function (r, i) { if (railScroll[i]) r.scrollLeft = railScroll[i]; });
       }
       document.getElementById("kindSeg").addEventListener("click", function (e) {
         var b = e.target.closest("[data-kind]");
