@@ -68,8 +68,9 @@ TMDB_API_KEY=your_key python3 server.py   # listens on 127.0.0.1:8791
   Required for `/search` and `/providers`.
 - `MOTN_API_KEY` (optional) — a
   [Movie of the Night / Streaming Availability](https://developers.movieofthenight.com/)
-  key enables the cross-check endpoint (`/crosscheck`). `render.yaml` is a
-  ready-made [Render](https://render.com) free-tier config.
+  key enables the cross-check endpoint (`/crosscheck`). The live demo's
+  backend runs as a Cloudflare Worker at api.wheretowhere.org;
+  `server.py` and `render.yaml` remain as a self-hosting example.
 
 **Refreshing the catalog:** `refresh.py` pulls the homepage minimum from TMDB
 into `data/catalog.json`; `republish_pages.py` rebuilds the web data files
