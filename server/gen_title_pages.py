@@ -79,6 +79,7 @@ def country_names():
 PAGE = """<!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="preconnect" href="https://image.tmdb.org">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5580238417495579" crossorigin="anonymous"></script>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -139,7 +140,23 @@ PAGE = """<!DOCTYPE html>
 
 def build():
     light = load_js_var(PAGES / "catalog-data.js", "WTW_CATALOG")
-    heavy = load_js_var(PAGES / "catalog-heavy.js", "WTW_CATALOG_HEAVY")
+    heavy_root = load_js_var(PAGES / "catalog-heavy.js", "WTW_CATALOG_HEAVY")
+    if "t" in heavy_root:
+        # Dictionary-encoded heavy file (Dec 14, 2026): service names
+        # ship once in "d"; avail cells under "t" hold indexes. Decode
+        # back to names — the same decode the app performs on merge.
+        svc = heavy_root.get("d") or []
+        heavy = {}
+        for _tid, _e in (heavy_root.get("t") or {}).items():
+            _dec = {"overview": _e.get("overview")}
+            if "avail" in _e:
+                _dec["avail"] = {
+                    cc: {w: [svc[i] for i in idxs] for w, idxs in cell.items()}
+                    for cc, cell in _e["avail"].items()
+                }
+            heavy[_tid] = _dec
+    else:
+        heavy = heavy_root
     names = country_names()
     cat = json.loads((HERE / "data" / "catalog.json").read_text(encoding="utf-8"))
     checked = str(cat.get("fetched_at", ""))[:10] or date.today().isoformat()

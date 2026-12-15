@@ -72,6 +72,11 @@ def main():
     import gen_title_pages
     import deploy_pages
     made = gen_title_pages.build()
+    # Drop stale title pages (titles that left the catalog): build_tree
+    # ships everything in OUT, so orphans would otherwise deploy forever.
+    for stale in OUT.glob("*.html"):
+        if stale.stem not in made:
+            stale.unlink()
 
     prev = {}
     if STATE.exists():
