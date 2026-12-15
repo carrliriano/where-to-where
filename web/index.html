@@ -37,7 +37,7 @@
 <link rel="apple-touch-icon" sizes="152x152" href="wtw-touch-152.png" />
 <link rel="apple-touch-icon" sizes="120x120" href="wtw-touch-120.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-15-1807" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-15-2019" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://image.tmdb.org" />
@@ -777,7 +777,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-15-1807"></script>
+    <script src="catalog-data.js?v=2026-12-15-2019"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -785,7 +785,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-15-1807";
+      var BUILD_DATE = "2026-12-15-2019";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it", "ja", "ko", "zh", "vi"];
       // Default language follows the DEVICE language (Carlos, Dec 15,
       // 2026) — not the location: walk the device's preferred-language
@@ -1721,6 +1721,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       var SVC_SEARCH = {
         "Netflix": "https://www.netflix.com/search?q={q}",
         "Prime Video": "https://www.primevideo.com/search?phrase={q}",
+        "Amazon Prime Video": "https://www.primevideo.com/search?phrase={q}",
         "Amazon Video": "https://www.amazon.com/s?k={q}&i=instant-video",
         "Hulu": "https://www.hulu.com/search?q={q}",
         "Apple TV+": "https://tv.apple.com/search?term={q}",
@@ -1728,7 +1729,11 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         "YouTube": "https://www.youtube.com/results?search_query={q}",
         "Paramount+": "https://www.paramountplus.com/search/?query={q}",
         "Crunchyroll": "https://www.crunchyroll.com/search?q={q}",
-        "MUBI": "https://mubi.com/search?q={q}"
+        "MUBI": "https://mubi.com/search?q={q}",
+        "Google Play Movies": "https://play.google.com/store/search?q={q}&c=movies",
+        "Fandango At Home": "https://athome.fandango.com/content/browse/search?searchString={q}",
+        "Kanopy": "https://www.kanopy.com/en/search?query={q}",
+        "Tubi TV": "https://tubitv.com/search/{q}"
       };
       function svcSearchUrl(p, title) {
         var tpl = SVC_SEARCH[serviceFamily(p)];
