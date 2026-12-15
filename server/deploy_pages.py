@@ -25,7 +25,9 @@ API = "https://api.cloudflare.com/client/v4"
 TREE = HERE / "site-tree"
 APP_FILES = ["index.html", "catalog-data.js", "catalog-heavy.js", "catalog-providers.js",
              "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png",
-             "favicon-16.png", "favicon-32.png", "favicon.ico"]
+             "favicon-16.png", "favicon-32.png", "favicon.ico",
+             "apple-touch-icon-180x180.png", "apple-touch-icon-167x167.png",
+             "apple-touch-icon-152x152.png", "apple-touch-icon-120x120.png"]
 EXTRA_TYPES = {".webmanifest": "application/manifest+json", ".js": "application/javascript",
                ".xml": "application/xml", ".md": "text/markdown"}
 
