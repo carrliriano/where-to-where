@@ -89,7 +89,7 @@ PAGE = """<!DOCTYPE html>
 <meta property="og:type" content="website" />
 <meta property="og:title" content="{title_tag}" />
 <meta property="og:description" content="{meta_desc}" />
-{og_image}<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png?v=2" />
+{og_image}<link rel="icon" type="image/png" sizes="32x32" href="../wtw-icon-32.png" />
 <script type="application/ld+json">{jsonld}</script>
 <style>
   body {{ margin:0; background:#150f24; color:#f6f2ff; font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif; }}

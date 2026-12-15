@@ -27,7 +27,9 @@ APP_FILES = ["index.html", "catalog-data.js", "catalog-heavy.js", "catalog-provi
              "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png",
              "favicon-16.png", "favicon-32.png", "favicon.ico",
              "apple-touch-icon-180x180.png", "apple-touch-icon-167x167.png",
-             "apple-touch-icon-152x152.png", "apple-touch-icon-120x120.png"]
+             "apple-touch-icon-152x152.png", "apple-touch-icon-120x120.png",
+             "wtw-icon-16.png", "wtw-icon-32.png", "wtw-favicon.ico", "wtw-touch-180.png",
+             "wtw-touch-167.png", "wtw-touch-152.png", "wtw-touch-120.png"]
 EXTRA_TYPES = {".webmanifest": "application/manifest+json", ".js": "application/javascript",
                ".xml": "application/xml", ".md": "text/markdown"}
 
