@@ -46,6 +46,16 @@ def build_tree():
     shutil.copy2(HERE / "title-pages" / "sitemap.xml", TREE / "sitemap.xml")
     for f in (HERE / "title-pages").glob("*.html"):
         shutil.copy2(f, TREE / "titles" / f.name)
+    es_dir = HERE / "title-pages" / "es"
+    if es_dir.exists():
+        (TREE / "es" / "titles").mkdir(parents=True, exist_ok=True)
+        for f in es_dir.glob("*.html"):
+            shutil.copy2(f, TREE / "es" / "titles" / f.name)
+    c_dir = HERE / "title-pages" / "countries"
+    if c_dir.exists():
+        (TREE / "countries").mkdir(parents=True, exist_ok=True)
+        for f in c_dir.glob("*.html"):
+            shutil.copy2(f, TREE / "countries" / f.name)
     shutil.copytree(HERE / "stubs" / "where-to-where", TREE / "where-to-where")
     return TREE
 

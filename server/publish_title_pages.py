@@ -72,20 +72,32 @@ def main():
     import gen_title_pages
     import deploy_pages
     made = gen_title_pages.build()
-    # Drop stale title pages (titles that left the catalog): build_tree
-    # ships everything in OUT, so orphans would otherwise deploy forever.
-    for stale in OUT.glob("*.html"):
-        if stale.stem not in made:
-            stale.unlink()
+    # Drop stale pages (titles/countries that left the catalog):
+    # build_tree ships everything in OUT, so orphans would otherwise
+    # deploy forever. made keys are public paths.
+    def public_path_for(f, sub):
+        if sub == "":
+            return "titles/" + f.stem
+        if sub == "es":
+            return "es/titles/" + f.stem
+        if sub == "countries":
+            return "countries" if f.stem == "index" else "countries/" + f.stem
+        return None
+    for sub in ("", "es", "countries"):
+        d = OUT if sub == "" else OUT / sub
+        if not d.exists():
+            continue
+        for stale in d.glob("*.html"):
+            pp = public_path_for(stale, sub)
+            if pp is not None and pp not in made:
+                stale.unlink()
 
     prev = {}
     if STATE.exists():
         prev = json.loads(STATE.read_text(encoding="utf-8"))
 
-    current = {}
+    current = dict(made)
     changed_urls = []
-    for tid in sorted(made):
-        current["titles/" + tid] = digest(OUT / ("%s.html" % tid))
     current["sitemap.xml"] = digest(OUT / "sitemap.xml")
     for public_path, h in sorted(current.items()):
         if prev.get(public_path) != h:

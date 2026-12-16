@@ -1,20 +1,28 @@
 #!/usr/bin/env python3
-"""Generate one static SEO page per catalog title ("Where to watch X,
-by country") plus a sitemap covering the app and every title page.
+"""Generate static SEO pages for Where to Where, from the PUBLISHED
+artifacts (pages-app/catalog-data.js and catalog-heavy.js), so the
+pages always match what the app itself shows. Output goes to
+title-pages/ next to this script. No network access.
 
-Inputs are the PUBLISHED artifacts (pages-app/catalog-data.js and
-catalog-heavy.js), so the pages always match what the app itself shows.
-Output goes to title-pages/ next to this script. No network access.
+Pages generated:
+- One page per catalog title with offers, in English
+  (title-pages/<id>.html -> /titles/<id>) and in Spanish
+  (title-pages/es/<id>.html -> /es/titles/<id>), cross-linked with
+  hreflang. Titles with no offers anywhere (theater-only) are skipped,
+  matching the app, which hides them.
+- One hub page per country with enough catalog coverage
+  (title-pages/countries/<code>.html -> /countries/<code>) plus an
+  index (title-pages/countries/index.html -> /countries/).
+- sitemap.xml covering all of the above, with hreflang alternates on
+  the title URLs.
 
-Titles with no offers anywhere (theater-only) are skipped, matching the
-app, which hides them. Pages carry the TMDB attribution verbatim and a
-CTA into the app's share link for that title.
+Pages carry the TMDB attribution verbatim and a CTA into the app.
+build() returns {public_path: sha256} for every generated page.
 """
 import hashlib
 import html
 import json
 import re
-import sys
 from datetime import date
 from pathlib import Path
 
@@ -22,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 PAGES = HERE / "pages-app"
 OUT = HERE / "title-pages"
 BASE = "https://wheretowhere.org"
+HUB_MIN_TITLES = 8
 
 # Service search URLs, mirroring SVC_SEARCH in the app template
 # (only services whose public search URL was verified to resolve).
@@ -78,7 +87,112 @@ def country_names():
     return json.loads(m.group(1))
 
 
+def fam_list(names):
+    out = []
+    for n in names:
+        f = svc_family(n)
+        if f not in out:
+            out.append(f)
+    return out
+
+
+def join_list(items, lang, cap=3):
+    items = list(items)
+    if lang == "es":
+        if len(items) > cap:
+            return ", ".join(items[:cap]) + " y más"
+        if len(items) > 1:
+            return ", ".join(items[:-1]) + " y " + items[-1]
+        return items[0] if items else ""
+    if len(items) > cap:
+        return ", ".join(items[:cap]) + " and more"
+    if len(items) > 1:
+        return ", ".join(items[:-1]) + " and " + items[-1]
+    return items[0] if items else ""
+
+
+def join_clauses(clauses, lang):
+    if not clauses:
+        return ""
+    if len(clauses) == 1:
+        return clauses[0]
+    last = clauses[-1]
+    if lang == "es":
+        return ", ".join(clauses[:-1]) + " y " + last
+    return ", ".join(clauses[:-1]) + " and " + last
+
+
+CSS = """
+  body { margin:0; background:#150f24; color:#f6f2ff; font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:20px 16px 48px; }
+  a { color:#b79cff; }
+  .brand { font-weight:700; font-size:18px; text-decoration:none; color:#f6f2ff; }
+  .brand span { color:#b79cff; }
+  .hero { display:flex; gap:16px; margin:22px 0 6px; align-items:flex-start; }
+  .hero img { width:110px; border-radius:10px; }
+  h1 { font-size:26px; line-height:1.15; margin:2px 0 6px; }
+  .k { color:#a89ec7; font-size:14px; margin:0 0 8px; }
+  .ov { color:#ddd5f5; font-size:15px; line-height:1.55; }
+  .cta { display:inline-block; margin:14px 0 6px; background:#6a4fd0; color:#fff; text-decoration:none; font-weight:600; padding:11px 18px; border-radius:999px; }
+  .stats { color:#a89ec7; font-size:14px; margin:10px 0 0; }
+  .sum { color:#ddd5f5; font-size:15px; line-height:1.55; margin:12px 0 0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.02em; color:#a89ec7; margin:22px 0 6px; }
+  .row { display:flex; gap:12px; padding:8px 0; border-top:.5px solid #3a2f5c; }
+  .cname { flex:0 0 128px; font-weight:600; font-size:14px; }
+  .cname a { color:#f6f2ff; text-decoration:none; }
+  .cname a:hover { text-decoration:underline; }
+  .cvals { font-size:14px; line-height:1.5; color:#ddd5f5; }
+  .cvals b { color:#f6f2ff; }
+  .cvals a { color:#f6f2ff; text-decoration:underline dotted; text-underline-offset:2px; }
+  .foot { color:#a89ec7; font-size:13px; line-height:1.55; margin-top:28px; }
+  .grid { display:flex; flex-wrap:wrap; gap:12px; margin:8px 0 4px; }
+  .tile { width:104px; text-decoration:none; color:#f6f2ff; }
+  .tile img { width:104px; height:156px; object-fit:cover; border-radius:8px; display:block; background:#241a3f; }
+  .tile .ph { width:104px; height:156px; border-radius:8px; background:#241a3f; display:flex; align-items:center; justify-content:center; text-align:center; padding:6px; box-sizing:border-box; }
+  .tile span { display:block; font-size:12px; line-height:1.3; margin-top:5px; color:#ddd5f5; }
+"""
+
 PAGE = """<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+<link rel="preconnect" href="https://image.tmdb.org">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5580238417495579" crossorigin="anonymous"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title_tag}</title>
+<meta name="description" content="{meta_desc}" />
+<link rel="canonical" href="{canonical}" />
+{alternates}<meta property="og:type" content="website" />
+<meta property="og:title" content="{title_tag}" />
+<meta property="og:description" content="{meta_desc}" />
+{og_image}{twitter}<link rel="icon" type="image/png" sizes="32x32" href="/wtw-icon-32.png" />
+<script type="application/ld+json">{jsonld}</script>
+<style>{css}</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="brand" href="/">where to <span>where</span></a>
+  <div class="hero">
+    {poster}
+    <div>
+      <h1>{h1}</h1>
+      <p class="k">{kind_label} &middot; {year}{rating}</p>
+      <p class="ov">{overview}</p>
+      <a class="cta" href="/?t={tid}">{cta_label}</a>
+      <p class="stats">{stats}</p>
+      <p class="sum">{summary}</p>
+    </div>
+  </div>
+  <h2>{h2}</h2>
+  {rows}
+  <p class="foot">{foot}</p>
+  <p class="foot"><a href="/">{foot_link_label}</a> &middot; {lang_switch}</p>
+</div>
+</body>
+</html>
+"""
+
+HUB = """<!DOCTYPE html>
 <html lang="en">
 <head>
 <link rel="preconnect" href="https://image.tmdb.org">
@@ -91,62 +205,178 @@ PAGE = """<!DOCTYPE html>
 <meta property="og:type" content="website" />
 <meta property="og:title" content="{title_tag}" />
 <meta property="og:description" content="{meta_desc}" />
-{og_image}<link rel="icon" type="image/png" sizes="32x32" href="../wtw-icon-32.png" />
-<script type="application/ld+json">{jsonld}</script>
-<style>
-  body {{ margin:0; background:#150f24; color:#f6f2ff; font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif; }}
-  .wrap {{ max-width:760px; margin:0 auto; padding:20px 16px 48px; }}
-  a {{ color:#b79cff; }}
-  .brand {{ font-weight:700; font-size:18px; text-decoration:none; color:#f6f2ff; }}
-  .brand span {{ color:#b79cff; }}
-  .hero {{ display:flex; gap:16px; margin:22px 0 6px; align-items:flex-start; }}
-  .hero img {{ width:110px; border-radius:10px; }}
-  h1 {{ font-size:26px; line-height:1.15; margin:2px 0 6px; }}
-  .k {{ color:#a89ec7; font-size:14px; margin:0 0 8px; }}
-  .ov {{ color:#ddd5f5; font-size:15px; line-height:1.55; }}
-  .cta {{ display:inline-block; margin:14px 0 6px; background:#6a4fd0; color:#fff; text-decoration:none; font-weight:600; padding:11px 18px; border-radius:999px; }}
-  .stats {{ color:#a89ec7; font-size:14px; margin:10px 0 0; }}
-  .sum {{ color:#ddd5f5; font-size:15px; line-height:1.55; margin:12px 0 0; }}
-  h2 {{ font-size:13px; text-transform:uppercase; letter-spacing:.02em; color:#a89ec7; margin:22px 0 6px; }}
-  .row {{ display:flex; gap:12px; padding:8px 0; border-top:.5px solid #3a2f5c; }}
-  .cname {{ flex:0 0 128px; font-weight:600; font-size:14px; }}
-  .cvals {{ font-size:14px; line-height:1.5; color:#ddd5f5; }}
-  .cvals b {{ color:#f6f2ff; }}
-  .cvals a {{ color:#f6f2ff; text-decoration:underline dotted; text-underline-offset:2px; }}
-  .foot {{ color:#a89ec7; font-size:13px; line-height:1.55; margin-top:28px; }}
-</style>
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="{title_tag}" />
+<meta name="twitter:description" content="{meta_desc}" />
+<link rel="icon" type="image/png" sizes="32x32" href="/wtw-icon-32.png" />
+<style>{css}</style>
 </head>
 <body>
 <div class="wrap">
-  <a class="brand" href="../">where to <span>where</span></a>
-  <div class="hero">
-    {poster}
-    <div>
-      <h1>Where to watch {title}</h1>
-      <p class="k">{kind_label} &middot; {year}{rating}</p>
-      <p class="ov">{overview}</p>
-      <a class="cta" href="../?t={tid}">Open in Where to Where</a>
-      <p class="stats">{stats}</p>
-      <p class="sum">{summary}</p>
-    </div>
-  </div>
-  <h2>Every country, every way</h2>
-  {rows}
+  <a class="brand" href="/">where to <span>where</span></a>
+  <h1 style="margin-top:22px">{h1}</h1>
+  <p class="sum">{intro}</p>
+  <a class="cta" href="/">Open in Where to Where</a>
+  {sections}
   <p class="foot">Availability checked {checked}. Watch-provider data by JustWatch (via TMDB). This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming line-ups change often — the live app re-checks on demand.</p>
-  <p class="foot"><a href="../">Search any other title in Where to Where</a></p>
+  <p class="foot"><a href="/countries/">All countries</a> &middot; <a href="/">Search any title in Where to Where</a></p>
 </div>
 </body>
 </html>
 """
 
 
+STR = {
+    "en": {
+        "h1": "Where to watch %s",
+        "kind_movie": "Movie", "kind_tv": "TV show",
+        "cta": "Open in Where to Where",
+        "h2": "Every country, every way",
+        "foot_link": "Search any other title in Where to Where",
+        "way_s": "Stream", "way_f": "Free", "way_r": "Rent", "way_b": "Buy",
+        "title_tag": "Where to watch %s (%s) — by country | Where to Where",
+        "meta_desc": "Where to watch %s (%s) in every country: streaming on %s and more. Full stream, free, rent and buy listings by country, checked daily.",
+        "foot": "Availability checked %s. Watch-provider data by JustWatch (via TMDB). This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming line-ups change often — the live app re-checks on demand.",
+        "lang_switch_label": "Ver esta página en español",
+    },
+    "es": {
+        "h1": "Dónde ver %s",
+        "kind_movie": "Película", "kind_tv": "Serie",
+        "cta": "Abrir en Where to Where",
+        "h2": "Todos los países, todas las formas",
+        "foot_link": "Busca cualquier otro título en Where to Where",
+        "way_s": "Streaming", "way_f": "Gratis", "way_r": "Alquiler", "way_b": "Compra",
+        "title_tag": "Dónde ver %s (%s) — por país | Where to Where",
+        "meta_desc": "Dónde ver %s (%s) en cada país: streaming en %s y más. Listas completas de streaming, gratis, alquiler y compra por país, actualizadas a diario.",
+        "foot": "Disponibilidad comprobada el %s. Datos de proveedores de JustWatch (vía TMDB). Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB. Los catálogos cambian a menudo: la app en vivo lo vuelve a comprobar al momento.",
+        "lang_switch_label": "See this page in English",
+    },
+}
+
+
+def summary_for(lang, title, year, codes, avail, names_l):
+    stream_c = sum(1 for c in codes if (avail[c].get("s") or []))
+    free_c = sum(1 for c in codes if (avail[c].get("f") or []))
+    rent_c = sum(1 for c in codes if (avail[c].get("r") or []))
+    buy_c = sum(1 for c in codes if (avail[c].get("b") or []))
+    fam_countries = {}
+    for c in codes:
+        for f in fam_list(avail[c].get("s") or []):
+            fam_countries.setdefault(f, set()).add(c)
+    top_fams = sorted(fam_countries.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:3]
+    top_fams = [kv for kv in top_fams if len(kv[1]) >= 2]
+    free_pairs = []
+    for c in codes:
+        fams = fam_list(avail[c].get("f") or [])
+        if fams:
+            free_pairs.append((names_l.get(c, c), fams[0]))
+    ppv = [c for c in codes
+           if (avail[c].get("r") or avail[c].get("b")) and not (avail[c].get("s") or avail[c].get("f"))]
+    us = avail.get("US")
+    if lang == "es":
+        clauses = []
+        if stream_c: clauses.append("streaming en %d" % stream_c)
+        if free_c: clauses.append("gratis en %d" % free_c)
+        if rent_c: clauses.append("alquiler en %d" % rent_c)
+        if buy_c: clauses.append("compra en %d" % buy_c)
+        s = "%s (%s) está disponible en %d países: %s." % (
+            title, year, len(codes), join_clauses(clauses, "es") or "incluido")
+        if top_fams:
+            s += " Las plataformas con mayor alcance: " + ", ".join(
+                "%s (streaming en %d %s)" % (f, len(cs), "país" if len(cs) == 1 else "países")
+                for f, cs in top_fams) + "."
+        if free_pairs:
+            shown = free_pairs[:3]
+            s += " Se puede ver gratis en %s%s." % (
+                ", ".join("%s en %s" % p for p in shown),
+                (" y %d países más" % (len(free_pairs) - 3)) if len(free_pairs) > 3 else "")
+        if ppv:
+            if len(ppv) <= 3:
+                ppv_names = [names_l.get(c, c) for c in ppv]
+                s += " En %s solo está disponible para alquilar o comprar, sin streaming ni opción gratuita." % join_clauses(ppv_names, "es")
+            else:
+                s += " En %d países solo está disponible para alquilar o comprar, sin streaming ni opción gratuita." % len(ppv)
+        if us:
+            bits = []
+            if us.get("s"): bits.append("streaming en " + join_list(fam_list(us["s"]), "es"))
+            if us.get("f"): bits.append("gratis en " + join_list(fam_list(us["f"]), "es"))
+            if us.get("r"): bits.append("alquiler en " + join_list(fam_list(us["r"]), "es"))
+            if us.get("b"): bits.append("compra en " + join_list(fam_list(us["b"]), "es"))
+            if bits:
+                s += " En Estados Unidos: " + "; ".join(bits) + "."
+        stats = "%d países listados &middot; streaming en %d" % (len(codes), stream_c)
+        if free_c:
+            stats += " &middot; gratis en %d" % free_c
+        return s, stats
+    clauses = []
+    if stream_c: clauses.append("streaming in %d" % stream_c)
+    if free_c: clauses.append("free in %d" % free_c)
+    if rent_c: clauses.append("to rent in %d" % rent_c)
+    if buy_c: clauses.append("to buy in %d" % buy_c)
+    s = "%s (%s) is available in %d countries: %s." % (
+        title, year, len(codes), join_clauses(clauses, "en") or "listed")
+    if top_fams:
+        s += " The widest reach is on " + ", ".join(
+            "%s (streaming in %d countries)" % (f, len(cs)) for f, cs in top_fams) + "."
+    if free_pairs:
+        shown = free_pairs[:3]
+        s += " You can watch it free in %s%s." % (
+            ", ".join("%s on %s" % p for p in shown),
+            (" and %d more countries" % (len(free_pairs) - 3)) if len(free_pairs) > 3 else "")
+    if ppv:
+        if len(ppv) <= 3:
+            ppv_names = [names_l.get(c, c) for c in ppv]
+            s += " In %s, it is pay-per-view only — rent or buy, with no streaming or free option." % join_clauses(ppv_names, "en")
+        else:
+            s += " In %d countries it is pay-per-view only — rent or buy, with no streaming or free option." % len(ppv)
+    if us:
+        bits = []
+        if us.get("s"): bits.append("streams on " + join_list(fam_list(us["s"]), "en"))
+        if us.get("f"): bits.append("is free on " + join_list(fam_list(us["f"]), "en"))
+        if us.get("r"): bits.append("rents on " + join_list(fam_list(us["r"]), "en"))
+        if us.get("b"): bits.append("can be bought on " + join_list(fam_list(us["b"]), "en"))
+        if bits:
+            s += " In the United States, it " + "; ".join(bits) + "."
+    stats = "%d countries listed &middot; streams in %d" % (len(codes), stream_c)
+    if free_c:
+        stats += " &middot; free in %d" % free_c
+    return s, stats
+
+
+def rows_for(lang, codes, avail, names_l, hub_codes):
+    L = STR[lang]
+    rows = []
+    for c in codes:
+        cell = avail[c]
+        lines = []
+        if cell.get("s"):
+            lines.append("<b>%s:</b> " % L["way_s"] + ", ".join(svc_html(n, _TITLES_REF[0]) for n in cell["s"]))
+        rb = []
+        if cell.get("r"):
+            rb.append("%s: " % L["way_r"] + ", ".join(svc_html(n, _TITLES_REF[0]) for n in cell["r"]))
+        if cell.get("b"):
+            rb.append("%s: " % L["way_b"] + ", ".join(svc_html(n, _TITLES_REF[0]) for n in cell["b"]))
+        if rb:
+            lines.append(" &middot; ".join(rb))
+        if cell.get("f"):
+            lines.append("<b>%s:</b> " % L["way_f"] + ", ".join(svc_html(n, _TITLES_REF[0]) for n in cell["f"]))
+        if not lines:
+            continue
+        cname = html.escape(names_l.get(c, c))
+        if c.lower() in hub_codes:
+            cname = '<a href="/countries/%s">%s</a>' % (c.lower(), cname)
+        rows.append('<div class="row"><span class="cname">%s</span><span class="cvals">%s</span></div>'
+                    % (cname, "<br />".join(lines)))
+    return rows
+
+
+_TITLES_REF = [""]
+
+
 def build():
     light = load_js_var(PAGES / "catalog-data.js", "WTW_CATALOG")
     heavy_root = load_js_var(PAGES / "catalog-heavy.js", "WTW_CATALOG_HEAVY")
     if "t" in heavy_root:
-        # Dictionary-encoded heavy file (Dec 14, 2026): service names
-        # ship once in "d"; avail cells under "t" hold indexes. Decode
-        # back to names — the same decode the app performs on merge.
         svc = heavy_root.get("d") or []
         heavy = {}
         for _tid, _e in (heavy_root.get("t") or {}).items():
@@ -159,127 +389,45 @@ def build():
             heavy[_tid] = _dec
     else:
         heavy = heavy_root
-    names = country_names()
+    names_en = country_names()
+    names_es = {}
+    es_names_path = HERE / "es-country-names.json"
+    if es_names_path.exists():
+        names_es = json.loads(es_names_path.read_text(encoding="utf-8"))
     cat = json.loads((HERE / "data" / "catalog.json").read_text(encoding="utf-8"))
     checked = str(cat.get("fetched_at", ""))[:10] or date.today().isoformat()
 
-    OUT.mkdir(exist_ok=True)
-    made = {}
+    # Country coverage across the offer-bearing catalog (for hubs).
+    coverage = {}
+    title_by_id = {}
     for t in light:
         if not t.get("offers"):
             continue
-        heavy_e = heavy.get(t["id"]) or {}
-        avail = heavy_e.get("avail") or {}
+        avail = (heavy.get(t["id"]) or {}).get("avail") or {}
         if not avail:
             continue
+        title_by_id[t["id"]] = (t, avail)
+        for c, cell in avail.items():
+            if (cell.get("s") or cell.get("f")):
+                coverage.setdefault(c, []).append(t["id"])
+    hub_codes = {c.lower() for c, ids in coverage.items() if len(ids) >= HUB_MIN_TITLES}
+
+    OUT.mkdir(exist_ok=True)
+    (OUT / "es").mkdir(exist_ok=True)
+    (OUT / "countries").mkdir(exist_ok=True)
+    made = {}
+
+    for tid, (t, avail) in title_by_id.items():
         title = t["title"]
         year = t.get("year") or ""
-        codes = sorted(avail, key=lambda c: names.get(c, c))
-        stream_c = sum(1 for c in codes if (avail[c].get("s") or []))
-        free_c = sum(1 for c in codes if (avail[c].get("f") or []))
-        rows = []
-        for c in codes:
-            cell = avail[c]
-            lines = []
-            if cell.get("s"):
-                lines.append("<b>Stream:</b> " + ", ".join(svc_html(n, title) for n in cell["s"]))
-            rb = []
-            if cell.get("r"):
-                rb.append("Rent: " + ", ".join(svc_html(n, title) for n in cell["r"]))
-            if cell.get("b"):
-                rb.append("Buy: " + ", ".join(svc_html(n, title) for n in cell["b"]))
-            if rb:
-                lines.append(" &middot; ".join(rb))
-            if cell.get("f"):
-                lines.append("<b>Free:</b> " + ", ".join(svc_html(n, title) for n in cell["f"]))
-            if not lines:
-                continue
-            rows.append('<div class="row"><span class="cname">%s</span><span class="cvals">%s</span></div>'
-                        % (html.escape(names.get(c, c)), "<br />".join(lines)))
-        def svc_list(names, cap=3):
-            names = list(names)
-            if len(names) > cap:
-                return ", ".join(names[:cap]) + " and more"
-            if len(names) > 1:
-                return ", ".join(names[:-1]) + " and " + names[-1]
-            return names[0] if names else ""
-        rent_c = sum(1 for c in codes if (avail[c].get("r") or []))
-        buy_c = sum(1 for c in codes if (avail[c].get("b") or []))
-        clauses = []
-        if stream_c:
-            clauses.append("streaming in %d" % stream_c)
-        if free_c:
-            clauses.append("free in %d" % free_c)
-        if rent_c:
-            clauses.append("to rent in %d" % rent_c)
-        if buy_c:
-            clauses.append("to buy in %d" % buy_c)
-        summary = "%s (%s) is available in %d countries: %s." % (
-            title, year, len(codes),
-            (", ".join(clauses[:-1]) + " and " + clauses[-1]) if len(clauses) > 1 else (clauses[0] if clauses else "listed"))
-        def fam_list(names):
-            out = []
-            for n in names:
-                f = svc_family(n)
-                if f not in out:
-                    out.append(f)
-            return out
-        # Widest-reaching streaming services, by number of countries.
-        fam_countries = {}
-        for c in codes:
-            for f in fam_list(avail[c].get("s") or []):
-                fam_countries.setdefault(f, set()).add(c)
-        top_fams = sorted(fam_countries.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:3]
-        top_fams = [kv for kv in top_fams if len(kv[1]) >= 2]
-        if top_fams:
-            summary += " The widest reach is on " + ", ".join(
-                "%s (streaming in %d countries)" % (f, len(cs)) for f, cs in top_fams) + "."
-        # Free highlights: country + service pairs.
-        free_pairs = []
-        for c in codes:
-            fams = fam_list(avail[c].get("f") or [])
-            if fams:
-                free_pairs.append("%s on %s" % (names.get(c, c), fams[0]))
-        if free_pairs:
-            shown = free_pairs[:3]
-            summary += " You can watch it free in %s%s." % (
-                ", ".join(shown),
-                (" and %d more countries" % (len(free_pairs) - 3)) if len(free_pairs) > 3 else "")
-        # Pay-per-view-only countries: rent/buy but no stream or free.
-        ppv = [names.get(c, c) for c in codes
-               if (avail[c].get("r") or avail[c].get("b")) and not (avail[c].get("s") or avail[c].get("f"))]
-        if ppv:
-            if len(ppv) <= 3:
-                ppv_txt = ppv[0] if len(ppv) == 1 else (" and ".join(ppv) if len(ppv) == 2 else ", ".join(ppv[:-1]) + " and " + ppv[-1])
-                summary += " In %s, it is pay-per-view only — rent or buy, with no streaming or free option." % ppv_txt
-            else:
-                summary += " In %d countries it is pay-per-view only — rent or buy, with no streaming or free option." % len(ppv)
-        us = avail.get("US")
-        if us:
-            bits = []
-            if us.get("s"):
-                bits.append("streams on " + svc_list(fam_list(us["s"])))
-            if us.get("f"):
-                bits.append("is free on " + svc_list(fam_list(us["f"])))
-            if us.get("r"):
-                bits.append("rents on " + svc_list(fam_list(us["r"])))
-            if us.get("b"):
-                bits.append("can be bought on " + svc_list(fam_list(us["b"])))
-            if bits:
-                summary += " In the United States, it " + "; ".join(bits) + "."
-        summary = html.escape(summary)
-        stats = "%d countries listed &middot; streams in %d" % (len(codes), stream_c)
-        if free_c:
-            stats += " &middot; free in %d" % free_c
+        _TITLES_REF[0] = title
+        codes = sorted(avail, key=lambda c: names_en.get(c, c))
         top_services = []
         for c in codes:
             for n in (avail[c].get("s") or []):
                 fam = svc_family(n)
                 if fam not in top_services:
                     top_services.append(fam)
-        meta_desc = ("Where to watch %s (%s) in every country: streaming on %s and more. "
-                     "Full stream, free, rent and buy listings by country, checked daily."
-                     % (title, year, ", ".join(top_services[:3]) or "major services"))
         poster = t.get("poster")
         jsonld = json.dumps({
             "@context": "https://schema.org",
@@ -287,40 +435,147 @@ def build():
             "name": title,
             "datePublished": str(year),
             "image": poster,
-            "description": (heavy_e.get("overview") or "")[:300],
+            "description": (heavy.get(tid, {}).get("overview") or "")[:300],
         }, ensure_ascii=False)
-        page = PAGE.format(
-            title_tag=html.escape("Where to watch %s (%s) — by country | Where to Where" % (title, year), quote=True),
-            meta_desc=html.escape(meta_desc, quote=True),
-            canonical="%s/titles/%s" % (BASE, t["id"]),
-            og_image=('<meta property="og:image" content="%s" />\n' % html.escape(poster, quote=True)) if poster else "",
-            jsonld=jsonld,
-            poster=('<img src="%s" alt="%s poster" />' % (html.escape(poster, quote=True), html.escape(title, quote=True))) if poster else "",
-            title=html.escape(title),
-            kind_label="Movie" if t["kind"] == "movie" else "TV show",
-            year=html.escape(str(year)),
-            rating=(" &middot; &#9733; %.1f on TMDB" % float(t["rating"])) if t.get("rating") else "",
-            overview=html.escape(heavy_e.get("overview") or ""),
-            tid=html.escape(t["id"], quote=True),
-            stats=stats,
-            summary=summary,
-            rows="\n  ".join(rows),
+        en_url = "%s/titles/%s" % (BASE, tid)
+        es_url = "%s/es/titles/%s" % (BASE, tid)
+        alternates = (
+            '<link rel="alternate" hreflang="en" href="%s" />\n'
+            '<link rel="alternate" hreflang="es" href="%s" />\n'
+            '<link rel="alternate" hreflang="x-default" href="%s" />\n' % (en_url, es_url, en_url))
+        for lang, names_l, url, other_url in (
+                ("en", names_en, en_url, es_url), ("es", names_es, es_url, en_url)):
+            L = STR[lang]
+            summary, stats = summary_for(lang, title, year, codes, avail, names_l)
+            meta_desc = L["meta_desc"] % (title, year, ", ".join(top_services[:3]) or ("major services" if lang == "en" else "las principales plataformas"))
+            twitter = ""
+            if poster:
+                twitter = ('<meta name="twitter:card" content="summary_large_image" />\n'
+                           '<meta name="twitter:title" content="%s" />\n'
+                           '<meta name="twitter:description" content="%s" />\n'
+                           '<meta name="twitter:image" content="%s" />\n'
+                           % (html.escape(L["title_tag"] % (title, year), quote=True),
+                              html.escape(meta_desc, quote=True), html.escape(poster, quote=True)))
+            page = PAGE.format(
+                lang=lang,
+                title_tag=html.escape(L["title_tag"] % (title, year), quote=True),
+                meta_desc=html.escape(meta_desc, quote=True),
+                canonical=url,
+                alternates=alternates,
+                og_image=('<meta property="og:image" content="%s" />\n' % html.escape(poster, quote=True)) if poster else "",
+                twitter=twitter,
+                jsonld=jsonld,
+                css=CSS,
+                poster=('<img src="%s" alt="%s poster" />' % (html.escape(poster, quote=True), html.escape(title, quote=True))) if poster else "",
+                h1=html.escape(L["h1"] % title),
+                kind_label=L["kind_movie"] if t["kind"] == "movie" else L["kind_tv"],
+                year=html.escape(str(year)),
+                rating=(" &middot; &#9733; %.1f on TMDB" % float(t["rating"])) if t.get("rating") else "",
+                overview=html.escape(heavy.get(tid, {}).get("overview") or ""),
+                tid=html.escape(tid, quote=True),
+                cta_label=L["cta"],
+                stats=stats,
+                summary=html.escape(summary),
+                h2=L["h2"],
+                rows="\n  ".join(rows_for(lang, codes, avail, names_l, hub_codes)),
+                foot=html.escape(L["foot"] % checked),
+                foot_link_label=L["foot_link"],
+                lang_switch='<a href="%s">%s</a>' % (other_url, L["lang_switch_label"]),
+            )
+            if lang == "en":
+                path = OUT / ("%s.html" % tid)
+                made["titles/" + tid] = hashlib.sha256(page.encode("utf-8")).hexdigest()
+            else:
+                path = OUT / "es" / ("%s.html" % tid)
+                made["es/titles/" + tid] = hashlib.sha256(page.encode("utf-8")).hexdigest()
+            path.write_text(page, encoding="utf-8")
+
+    # ---- Country hubs ----
+    def tile_html_for(t):
+        p = t.get("poster")
+        img = ('<img src="%s" alt="%s poster" loading="lazy" />' % (html.escape(p, quote=True), html.escape(t["title"], quote=True))) if p else \
+              ('<div class="ph">%s</div>' % html.escape(t["title"]))
+        return '<a class="tile" href="/titles/%s">%s<span>%s (%s)</span></a>' % (
+            html.escape(t["id"], quote=True), img, html.escape(t["title"]), html.escape(str(t.get("year") or "")))
+    hub_entries = []
+    light_by_id = {t["id"]: t for t in light}
+    for code in sorted(coverage, key=lambda c: names_en.get(c, c)):
+        ids = coverage[code]
+        if len(ids) < HUB_MIN_TITLES:
+            continue
+        cname = names_en.get(code, code)
+        free_ids = [i for i in ids if (title_by_id[i][1].get(code, {}).get("f") or [])]
+        stream_ids = [i for i in ids if (title_by_id[i][1].get(code, {}).get("s") or [])]
+        svc_counts = {}
+        for i in ids:
+            for f in fam_list(title_by_id[i][1].get(code, {}).get("s") or []):
+                svc_counts[f] = svc_counts.get(f, 0) + 1
+        top_svcs = sorted(svc_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
+        intro = ("Where to watch in %s: %d catalog titles stream here, %d of them free. "
+                 "The biggest services are %s. Every listing is checked daily, and the full "
+                 "country-by-country table for each title is one tap away."
+                 % (cname, len(stream_ids), len(free_ids),
+                    ", ".join("%s (%d titles)" % kv for kv in top_svcs[:3]) or "—"))
+        sections = ""
+        if free_ids:
+            sections += '<h2>Free in %s</h2><div class="grid">%s</div>' % (
+                html.escape(cname), "".join(tile_html_for(light_by_id[i]) for i in free_ids[:24]))
+        if stream_ids:
+            sections += '<h2>Streaming in %s</h2><div class="grid">%s</div>' % (
+                html.escape(cname), "".join(tile_html_for(light_by_id[i]) for i in stream_ids[:24]))
+        if top_svcs:
+            sections += '<h2>Top services in %s</h2><p class="sum">%s</p>' % (
+                html.escape(cname), " &middot; ".join("%s: %d titles" % kv for kv in top_svcs))
+        page = HUB.format(
+            title_tag=html.escape("Where to watch in %s — free & streaming | Where to Where" % cname, quote=True),
+            meta_desc=html.escape("What to watch in %s: %d titles streaming, %d free. Top services, free picks and full by-country listings, checked daily." % (cname, len(stream_ids), len(free_ids)), quote=True),
+            canonical="%s/countries/%s" % (BASE, code.lower()),
+            css=CSS,
+            h1=html.escape("Where to watch in %s" % cname),
+            intro=html.escape(intro),
+            sections=sections,
             checked=html.escape(checked),
         )
-        fname = "%s.html" % t["id"]
-        (OUT / fname).write_text(page, encoding="utf-8")
-        made[t["id"]] = hashlib.sha256(page.encode("utf-8")).hexdigest()
+        (OUT / "countries" / ("%s.html" % code.lower())).write_text(page, encoding="utf-8")
+        made["countries/" + code.lower()] = hashlib.sha256(page.encode("utf-8")).hexdigest()
+        hub_entries.append((code, cname, len(ids), len(free_ids)))
+    if hub_entries:
+        items = "".join(
+            '<div class="row"><span class="cname"><a href="/countries/%s">%s</a></span>'
+            '<span class="cvals">%d titles streaming or free &middot; %d free</span></div>'
+            % (code.lower(), html.escape(cname), n, nf) for code, cname, n, nf in hub_entries)
+        page = HUB.format(
+            title_tag="Where to watch by country | Where to Where",
+            meta_desc="Pick a country to see what streams there and what is free there, from the Where to Where catalog — checked daily.",
+            canonical="%s/countries/" % BASE,
+            css=CSS,
+            h1="Where to watch, by country",
+            intro="Every country with solid catalog coverage gets its own page: what streams there, what is free there, and the services that carry the most titles.",
+            sections=items,
+            checked=html.escape(checked),
+        )
+        (OUT / "countries" / "index.html").write_text(page, encoding="utf-8")
+        made["countries"] = hashlib.sha256(page.encode("utf-8")).hexdigest()
 
     today = date.today().isoformat()
-    urls = ["%s/" % BASE] + ["%s/titles/%s" % (BASE, tid) for tid in sorted(made)]
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
-               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    for u in urls:
-        sitemap.append("  <url><loc>%s</loc><lastmod>%s</lastmod><changefreq>daily</changefreq></url>" % (u, today))
+               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
+    sitemap.append("  <url><loc>%s/</loc><lastmod>%s</lastmod><changefreq>daily</changefreq></url>" % (BASE, today))
+    for tid in sorted(title_by_id):
+        en_url = "%s/titles/%s" % (BASE, tid)
+        es_url = "%s/es/titles/%s" % (BASE, tid)
+        for u in (en_url, es_url):
+            sitemap.append("  <url><loc>%s</loc><lastmod>%s</lastmod><changefreq>daily</changefreq>"
+                           '<xhtml:link rel="alternate" hreflang="en" href="%s"/>'
+                           '<xhtml:link rel="alternate" hreflang="es" href="%s"/>'
+                           '<xhtml:link rel="alternate" hreflang="x-default" href="%s"/></url>'
+                           % (u, today, en_url, es_url, en_url))
+    for p in sorted(k for k in made if k.startswith("countries")):
+        sitemap.append("  <url><loc>%s/%s</loc><lastmod>%s</lastmod><changefreq>daily</changefreq></url>" % (BASE, p, today))
     sitemap.append("</urlset>")
     (OUT / "sitemap.xml").write_text("\n".join(sitemap) + "\n", encoding="utf-8")
     (OUT / "manifest.json").write_text(json.dumps(made, indent=1, sort_keys=True), encoding="utf-8")
-    print("generated %d title pages + sitemap (%d urls)" % (len(made), len(urls)))
+    print("generated %d pages + sitemap" % len(made))
     return made
 
 
