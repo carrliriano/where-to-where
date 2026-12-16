@@ -49,7 +49,9 @@ DISPLAY = {
 def svc_family(name):
     n = DISPLAY.get(name, name).strip()
     n = re.sub(r" \((via|with) [^)]+\)$", "", n)
-    n = re.sub(r" (Amazon Channel|Apple TV channel|Roku Premium Channel|Roku Channel)$", "", n)
+    n2 = re.sub(r" (Amazon Channel|Apple TV channel|Roku Premium Channel|Roku Channel)$", "", n)
+    if n2 and n2 != "The":
+        n = n2
     n = re.sub(r" (Standard with Ads|Basic with Ads|Premium with Ads|with Ads|with ads)$", "", n)
     n = re.sub(r" (Premium|Essential)$", "", n)
     return n
@@ -215,15 +217,45 @@ def build():
         summary = "%s (%s) is available in %d countries: %s." % (
             title, year, len(codes),
             (", ".join(clauses[:-1]) + " and " + clauses[-1]) if len(clauses) > 1 else (clauses[0] if clauses else "listed"))
+        def fam_list(names):
+            out = []
+            for n in names:
+                f = svc_family(n)
+                if f not in out:
+                    out.append(f)
+            return out
+        # Widest-reaching streaming services, by number of countries.
+        fam_countries = {}
+        for c in codes:
+            for f in fam_list(avail[c].get("s") or []):
+                fam_countries.setdefault(f, set()).add(c)
+        top_fams = sorted(fam_countries.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:3]
+        top_fams = [kv for kv in top_fams if len(kv[1]) >= 2]
+        if top_fams:
+            summary += " The widest reach is on " + ", ".join(
+                "%s (streaming in %d countries)" % (f, len(cs)) for f, cs in top_fams) + "."
+        # Free highlights: country + service pairs.
+        free_pairs = []
+        for c in codes:
+            fams = fam_list(avail[c].get("f") or [])
+            if fams:
+                free_pairs.append("%s on %s" % (names.get(c, c), fams[0]))
+        if free_pairs:
+            shown = free_pairs[:3]
+            summary += " You can watch it free in %s%s." % (
+                ", ".join(shown),
+                (" and %d more countries" % (len(free_pairs) - 3)) if len(free_pairs) > 3 else "")
+        # Pay-per-view-only countries: rent/buy but no stream or free.
+        ppv = [names.get(c, c) for c in codes
+               if (avail[c].get("r") or avail[c].get("b")) and not (avail[c].get("s") or avail[c].get("f"))]
+        if ppv:
+            if len(ppv) <= 3:
+                ppv_txt = ppv[0] if len(ppv) == 1 else (" and ".join(ppv) if len(ppv) == 2 else ", ".join(ppv[:-1]) + " and " + ppv[-1])
+                summary += " In %s, it is pay-per-view only — rent or buy, with no streaming or free option." % ppv_txt
+            else:
+                summary += " In %d countries it is pay-per-view only — rent or buy, with no streaming or free option." % len(ppv)
         us = avail.get("US")
         if us:
-            def fam_list(names):
-                out = []
-                for n in names:
-                    f = svc_family(n)
-                    if f not in out:
-                        out.append(f)
-                return out
             bits = []
             if us.get("s"):
                 bits.append("streams on " + svc_list(fam_list(us["s"])))
