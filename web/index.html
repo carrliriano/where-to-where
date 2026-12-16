@@ -37,7 +37,7 @@
 <link rel="apple-touch-icon" sizes="152x152" href="wtw-touch-152.png" />
 <link rel="apple-touch-icon" sizes="120x120" href="wtw-touch-120.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-16-1329" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-16-1724" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://image.tmdb.org" />
@@ -777,7 +777,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-16-1329"></script>
+    <script src="catalog-data.js?v=2026-12-16-1724"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -785,7 +785,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-16-1329";
+      var BUILD_DATE = "2026-12-16-1724";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it", "ja", "ko", "zh", "vi"];
       // Default language follows the DEVICE language (Carlos, Dec 15,
       // 2026) — not the location: walk the device's preferred-language
@@ -1442,7 +1442,8 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       function serviceFamilyBase(raw) {
         var d = cleanName(raw).name.replace(/^\s+|\s+$/g, "");
         d = d.replace(/ \((via|with) [^)]+\)$/, "");
-        d = d.replace(/ (Amazon Channel|Apple TV channel|Roku Premium Channel|Roku Channel)$/, "");
+        var dCh = d.replace(/ (Amazon Channel|Apple TV channel|Roku Premium Channel|Roku Channel)$/, "");
+        if (dCh && dCh !== "The") d = dCh;
         d = d.replace(/ (Standard with Ads|Basic with Ads|Premium with Ads|with Ads|with ads)$/, "");
         d = d.replace(/ (Premium|Essential)$/, "");
         return SERVICE_ALIAS[d] || d;
