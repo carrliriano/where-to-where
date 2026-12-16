@@ -22,7 +22,8 @@ per-country table of every way to watch.
 - **Fast by design.** The homepage catalog is deliberately tiny (trending +
   popular titles, refreshed daily); everything else is fetched live. Data
   files load and merge in small slices so the page never freezes on a phone.
-- **Six languages.** English, Español, Português, Français, Deutsch, Italiano.
+- **Ten languages.** English, Español, Português, Français, Deutsch, Italiano,
+  日本語, 한국어, 中文, Tiếng Việt — the interface follows your device language.
 - **No account, no tracking wall.** Privacy-friendly visit stats via
   GoatCounter; nothing about what you search is sold or shared.
 
