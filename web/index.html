@@ -37,7 +37,7 @@
 <link rel="apple-touch-icon" sizes="152x152" href="wtw-touch-152.png" />
 <link rel="apple-touch-icon" sizes="120x120" href="wtw-touch-120.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-21-1551" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-21-1623" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://image.tmdb.org" />
@@ -777,7 +777,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-21-1551"></script>
+    <script src="catalog-data.js?v=2026-12-21-1623"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -785,7 +785,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-21-1551";
+      var BUILD_DATE = "2026-12-21-1623";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it", "ja", "ko", "zh", "vi"];
       // Default language follows the DEVICE language (Carlos, Dec 15,
       // 2026) — not the location: walk the device's preferred-language
@@ -1370,17 +1370,13 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
           '<button type="button" class="recents-clear" id="filtersRecentsClear">' + t2("clearRecents") + "</button>";
       }
       function surprisePick() {
-        if (!HOME_COUNTRY) {
-          var any = TITLES.filter(function (t) { return t.offers || availableCountryCount(t) > 0; });
-          if (any.length) openSheet(any[Math.floor(Math.random() * any.length)], null);
-          return;
-        }
-        var cands = TITLES.filter(function (t) {
-          var cell = t.avail && t.avail[HOME_COUNTRY];
-          return cell && (cell.f || []).length;
-        });
-        if (!cands.length) { applyFreeInCountry(); return; }
-        openSheet(cands[Math.floor(Math.random() * cands.length)], null);
+        // Surprise me draws only from the Editor's recommend list
+        // (Carlos, Dec 21, 2026). The whole-catalog fallback exists
+        // only so the button can never dead-end if the picks ever
+        // failed to load; republish refuses to ship without them.
+        var cands = TITLES.filter(function (t) { return t.ed && (t.offers || availableCountryCount(t) > 0); });
+        if (!cands.length) cands = TITLES.filter(function (t) { return t.offers || availableCountryCount(t) > 0; });
+        if (cands.length) openSheet(cands[Math.floor(Math.random() * cands.length)], null);
       }
       function applyFreeInCountry() {
         if (!HOME_COUNTRY) return;
@@ -2173,6 +2169,24 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
           try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
         });
       }
+      // Rail order is shuffled once per page load (Carlos, Dec 21,
+      // 2026): every carousel shows its titles in a fresh random
+      // order on each load, but the order stays put across re-renders
+      // within the load — the cache is keyed by the rail's exact
+      // membership, so a repaint never reshuffles under the reader.
+      var railShuffleCache = {};
+      function shuffledFor(key, arr) {
+        var sig = arr.map(function (t) { return t.id; }).join(",");
+        var c = railShuffleCache[key];
+        if (c && c.sig === sig) return c.items;
+        var items = arr.slice();
+        for (var i = items.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+        }
+        railShuffleCache[key] = { sig: sig, items: items };
+        return items;
+      }
       function render() {
         var railScroll = [];
         grid.querySelectorAll(".rail").forEach(function (r) { railScroll.push(r.scrollLeft); });
@@ -2199,16 +2213,16 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
           // on top, then Free in your country, then Trending. The old
           // Movies and TV shows rows are gone.
           var editorPicks = list.filter(function (t) { return t.ed; }).sort(function (a, b) { return a.ed - b.ed; });
-          if (editorPicks.length) rowDefs.push([t2("editorsRecommend"), editorPicks]);
+          if (editorPicks.length) rowDefs.push([t2("editorsRecommend"), shuffledFor("editors", editorPicks)]);
           if (HOME_COUNTRY) {
             var freeHere = list.filter(function (t) {
               var c = t.avail && t.avail[HOME_COUNTRY];
               if (c) return (c.f || []).length > 0;
               return !!(t.fc && t.fc.indexOf(HOME_COUNTRY) >= 0); // pre-merge: baked free-country list
             }).slice(0, 40);
-            if (freeHere.length) rowDefs.push([t2("freeInCountry", { country: countryName(HOME_COUNTRY) }), freeHere]);
+            if (freeHere.length) rowDefs.push([t2("freeInCountry", { country: countryName(HOME_COUNTRY) }), shuffledFor("free-" + HOME_COUNTRY, freeHere)]);
           }
-          rowDefs.push([t2("trending"), list.slice(0, 40)]);
+          rowDefs.push([t2("trending"), shuffledFor("trending", list.slice(0, 40))]);
           grid.innerHTML = recentsHtml() + rowDefs.map(function (r) {
             return '<h3 class="row-h">' + r[0] + '</h3><div class="rail">' + r[1].map(tileHtml).join("") + "</div>";
           }).join("");
