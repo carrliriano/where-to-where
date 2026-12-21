@@ -82,8 +82,10 @@ def main():
             return "es/titles/" + f.stem
         if sub == "countries":
             return "countries" if f.stem == "index" else "countries/" + f.stem
+        if sub == "genres":
+            return "genres" if f.stem == "index" else "genres/" + f.stem
         return None
-    for sub in ("", "es", "countries"):
+    for sub in ("", "es", "countries", "genres"):
         d = OUT if sub == "" else OUT / sub
         if not d.exists():
             continue
