@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5580238417495579" crossorigin="anonymous"></script>
+    <!-- AdSense loads from the app script only when ads are on (ADS_ENABLED / ?ads=1), so a disabled ad setup costs no third-party script on every load. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="description" content="Where to Where — where a movie or show streams, rents, buys, or plays free in every country. Catalog: TMDB via your Where to Where server, refreshed daily (this build: 2026-12-21). Search also queries TMDB live, in realtime, through the same server for any other title." />
@@ -37,7 +37,7 @@
 <link rel="apple-touch-icon" sizes="152x152" href="wtw-touch-152.png" />
 <link rel="apple-touch-icon" sizes="120x120" href="wtw-touch-120.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-21-2216" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-21-2240" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://image.tmdb.org" />
@@ -210,6 +210,31 @@ a { color: var(--accent); }
 .mylist[aria-pressed="true"] .hint { color: rgba(255,255,255,.85); }
 .meta { color: var(--muted); font-size: 13px; margin: 2px 2px 10px; }
 .meta strong { color: var(--ink); font-weight: 600; }
+/* --- Boot / loading overlay: the logo, pulsing with two radar rings
+   (searching the world), the wordmark and three dots. Pure CSS, so it
+   paints before the main script executes; JS fades it out on the
+   first completed render, and a CSS fail-safe hides it by 6s even if
+   the script never runs. --- */
+#boot { position: fixed; inset: 0; z-index: 200; background: var(--bg); display: flex; align-items: center; justify-content: center; transition: opacity .55s ease, visibility .55s ease; animation: bootFailsafe .6s ease 6s forwards; }
+#boot.done { opacity: 0; visibility: hidden; pointer-events: none; }
+@keyframes bootFailsafe { to { opacity: 0; visibility: hidden; } }
+.boot-inner { text-align: center; padding: 24px; }
+.boot-logo { position: relative; width: 88px; height: 88px; margin: 0 auto; }
+.boot-logo img { width: 88px; height: 88px; border-radius: 22px; display: block; position: relative; z-index: 2; box-shadow: 0 12px 36px rgba(106,79,208,.55); animation: bootPulse 2.2s ease-in-out infinite; }
+.boot-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(183,156,255,.55); z-index: 1; animation: bootRing 2.2s ease-out infinite; }
+.boot-ring.r2 { animation-delay: 1.1s; }
+@keyframes bootRing { 0% { transform: scale(.72); opacity: .9; } 70% { opacity: .18; } 100% { transform: scale(1.9); opacity: 0; } }
+@keyframes bootPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+.boot-mark { font-family: var(--font-display); font-weight: 800; font-size: 27px; letter-spacing: -.02em; color: var(--ink); margin-top: 26px; animation: bootFade .8s ease .15s both; }
+.boot-mark .brand-to { color: var(--muted); font-weight: 500; font-size: .78em; letter-spacing: .01em; }
+.boot-mark .brand-dest { color: var(--accent); }
+.boot-dots { display: flex; gap: 7px; justify-content: center; margin-top: 18px; }
+.boot-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: bootDot 1.2s ease-in-out infinite; }
+.boot-dots span:nth-child(2) { animation-delay: .15s; }
+.boot-dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes bootDot { 0%, 100% { transform: translateY(0); opacity: .45; } 50% { transform: translateY(-6px); opacity: 1; } }
+@keyframes bootFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .boot-logo img, .boot-ring, .boot-dots span, .boot-mark { animation: none; } }
 /* --- Catalog: iOS grouped cards --- */
 .rail { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; padding: 6px 2px 14px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .rail::-webkit-scrollbar { display: none; }
@@ -666,6 +691,13 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       <script data-goatcounter="https://wheretowhere.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   </head>
   <body>
+    <div id="boot" role="status" aria-label="Loading">
+      <div class="boot-inner">
+        <div class="boot-logo"><span class="boot-ring"></span><span class="boot-ring r2"></span><img src="icon-512.png" alt="" width="88" height="88" /></div>
+        <div class="boot-mark">where <span class="brand-to">to</span> <span class="brand-dest">where</span></div>
+        <div class="boot-dots"><span></span><span></span><span></span></div>
+      </div>
+    </div>
     <div class="wrap">
       <header class="nav">
         <div class="nav-row"><span class="brand-lockup" id="brandHome" role="button" tabindex="0" aria-label="Where to Where — back to home" title="Home"><img class="brand-icon" src="icon-512.png" alt="" width="34" height="34" onerror="this.style.display='none'" /><h1 class="brand">where <span class="brand-to">to</span> <span class="brand-dest">where</span></h1></span><button type="button" id="langBtn" class="lang-btn" aria-haspopup="dialog" aria-expanded="false"><span id="langBtnLabel">Language</span><span id="langFlag" aria-hidden="true">🇺🇸</span></button></div>
@@ -806,7 +838,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-21-2216"></script>
+    <script src="catalog-data.js?v=2026-12-21-2240"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -814,7 +846,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-21-2216";
+      var BUILD_DATE = "2026-12-21-2240";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it", "ja", "ko", "zh", "vi"];
       // Default language follows the DEVICE language (Carlos, Dec 15,
       // 2026) — not the location: walk the device's preferred-language
@@ -2176,9 +2208,20 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         return html + "</button>";
       }
       function adsOn() { return ADS_ENABLED || /[?&]ads=1(&|$)/.test(location.search); }
+      var adScriptLoaded = false;
+      function ensureAdScript() {
+        if (adScriptLoaded) return;
+        adScriptLoaded = true;
+        var s = document.createElement("script");
+        s.async = true;
+        s.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + AD_CLIENT;
+        s.crossOrigin = "anonymous";
+        document.head.appendChild(s);
+      }
       var adSpots = {}; // rail index -> ad position, rolled once per session
       function maybeInsertAdTile() {
         if (!adsOn()) return;
+        ensureAdScript();
         // One ad tile per rail on each load (Carlos, Dec 14, 2026):
         // every rail with at least 6 posters gets exactly one, at a
         // random interior position (never first, always between titles).
@@ -2216,6 +2259,13 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
         }
         railShuffleCache[key] = { sig: sig, items: items };
         return items;
+      }
+      var bootDone = false;
+      function dismissBoot() {
+        if (bootDone) return;
+        bootDone = true;
+        var b = document.getElementById("boot");
+        if (b) { b.classList.add("done"); setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 700); }
       }
       function render() {
         if (pageOpen) { renderPage(); return; }
@@ -2304,6 +2354,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
           }
         }
         if (railScroll.length) grid.querySelectorAll(".rail").forEach(function (r, i) { if (railScroll[i]) r.scrollLeft = railScroll[i]; });
+        dismissBoot();
       }
       document.getElementById("kindSeg").addEventListener("click", function (e) {
         var b = e.target.closest("[data-kind]");
