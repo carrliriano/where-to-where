@@ -5,7 +5,7 @@
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5580238417495579" crossorigin="anonymous"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <meta name="description" content="Where to Where — where a movie or show streams, rents, buys, or plays free in every country. Catalog: TMDB via your Where to Where server, refreshed daily (this build: 2026-12-20). Search also queries TMDB live, in realtime, through the same server for any other title." />
+    <meta name="description" content="Where to Where — where a movie or show streams, rents, buys, or plays free in every country. Catalog: TMDB via your Where to Where server, refreshed daily (this build: 2026-12-21). Search also queries TMDB live, in realtime, through the same server for any other title." />
     <link rel="canonical" href="https://wheretowhere.org/" />
     <meta name="google-site-verification" content="wN349_dUwBHGLUYRmqjw4z4BlqJdEv3LULIX-gcch5s" />
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Where to Where","url":"https://wheretowhere.org/","applicationCategory":"EntertainmentApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Find where a movie or TV show streams, rents, buys, or plays free in every country."}</script>
@@ -37,7 +37,7 @@
 <link rel="apple-touch-icon" sizes="152x152" href="wtw-touch-152.png" />
 <link rel="apple-touch-icon" sizes="120x120" href="wtw-touch-120.png" />
     <link rel="manifest" href="manifest.webmanifest" />
-<link rel="preload" href="catalog-data.js?v=2026-12-20-1327" as="script" />
+<link rel="preload" href="catalog-data.js?v=2026-12-21-1324" as="script" />
     <title>Where to Where</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://image.tmdb.org" />
@@ -777,7 +777,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
     </section>
 
 
-    <script src="catalog-data.js?v=2026-12-20-1327"></script>
+    <script src="catalog-data.js?v=2026-12-21-1324"></script>
     <script>
       "use strict";
       // ---------- Language (6 languages) ----------
@@ -785,7 +785,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       // Default is English; only a language the user picked here is
       // remembered (no browser-language auto-detect). BUILD_DATE is the
       // one date stamp the daily republish rewrites in the shell.
-      var BUILD_DATE = "2026-12-20-1327";
+      var BUILD_DATE = "2026-12-21-1324";
       var SUPPORTED_LANGS = ["en", "es", "pt", "fr", "de", "it", "ja", "ko", "zh", "vi"];
       // Default language follows the DEVICE language (Carlos, Dec 15,
       // 2026) — not the location: walk the device's preferred-language
@@ -1276,7 +1276,7 @@ h2, .poster-title, .pcard-title, .row-title, .hero-title, .live-title, .dir-coun
       var TITLES = [];
 
       // ---------- Server catalog (PRIMARY) ----------
-      // Data: TMDB via your Where to Where server - refreshed 2026-12-20.
+      // Data: TMDB via your Where to Where server - refreshed 2026-12-21.
       // Watch-provider data by JustWatch (via TMDB). Stream = flatrate + ads tiers.
       var COUNTRY_NAMES = {"AD": "Andorra", "AE": "United Arab Emirates", "AG": "Antigua & Barbuda", "AL": "Albania", "AO": "Angola", "AR": "Argentina", "AT": "Austria", "AU": "Australia", "AZ": "Azerbaijan", "BA": "Bosnia & Herzegovina", "BB": "Barbados", "BE": "Belgium", "BF": "Burkina Faso", "BG": "Bulgaria", "BH": "Bahrain", "BM": "Bermuda", "BO": "Bolivia", "BR": "Brazil", "BS": "Bahamas", "BY": "Belarus", "BZ": "Belize", "CA": "Canada", "CD": "DR Congo", "CH": "Switzerland", "CI": "Côte d'Ivoire", "CL": "Chile", "CM": "Cameroon", "CO": "Colombia", "CR": "Costa Rica", "CU": "Cuba", "CV": "Cape Verde", "CY": "Cyprus", "CZ": "Czechia", "DE": "Germany", "DK": "Denmark", "DO": "Dominican Republic", "DZ": "Algeria", "EC": "Ecuador", "EE": "Estonia", "EG": "Egypt", "ES": "Spain", "FI": "Finland", "FJ": "Fiji", "FR": "France", "GB": "United Kingdom", "GF": "French Guiana", "GG": "Guernsey", "GH": "Ghana", "GI": "Gibraltar", "GQ": "Equatorial Guinea", "GR": "Greece", "GT": "Guatemala", "GY": "Guyana", "HK": "Hong Kong", "HN": "Honduras", "HR": "Croatia", "HU": "Hungary", "ID": "Indonesia", "IE": "Ireland", "IL": "Israel", "IN": "India", "IQ": "Iraq", "IS": "Iceland", "IT": "Italy", "JM": "Jamaica", "JO": "Jordan", "JP": "Japan", "KE": "Kenya", "KR": "South Korea", "KW": "Kuwait", "LB": "Lebanon", "LC": "Saint Lucia", "LI": "Liechtenstein", "LT": "Lithuania", "LU": "Luxembourg", "LV": "Latvia", "LY": "Libya", "MA": "Morocco", "MC": "Monaco", "MD": "Moldova", "ME": "Montenegro", "MG": "Madagascar", "MK": "North Macedonia", "ML": "Mali", "MT": "Malta", "MU": "Mauritius", "MW": "Malawi", "MX": "Mexico", "MY": "Malaysia", "MZ": "Mozambique", "NE": "Niger", "NG": "Nigeria", "NI": "Nicaragua", "NL": "Netherlands", "NO": "Norway", "NZ": "New Zealand", "OM": "Oman", "PA": "Panama", "PE": "Peru", "PF": "French Polynesia", "PG": "Papua New Guinea", "PH": "Philippines", "PK": "Pakistan", "PL": "Poland", "PS": "Palestine", "PT": "Portugal", "PY": "Paraguay", "QA": "Qatar", "RO": "Romania", "RS": "Serbia", "RU": "Russia", "SA": "Saudi Arabia", "SC": "Seychelles", "SE": "Sweden", "SG": "Singapore", "SI": "Slovenia", "SK": "Slovakia", "SM": "San Marino", "SN": "Senegal", "SV": "El Salvador", "TC": "Turks & Caicos", "TD": "Chad", "TH": "Thailand", "TN": "Tunisia", "TR": "Turkey", "TT": "Trinidad & Tobago", "TW": "Taiwan", "TZ": "Tanzania", "UA": "Ukraine", "UG": "Uganda", "US": "United States", "UY": "Uruguay", "VA": "Vatican City", "VE": "Venezuela", "XK": "Kosovo", "YE": "Yemen", "ZA": "South Africa", "ZM": "Zambia", "ZW": "Zimbabwe", "UK": "United Kingdom"};
       var SERVER_TITLES = window.WTW_CATALOG || [];
