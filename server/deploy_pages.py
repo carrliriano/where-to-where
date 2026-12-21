@@ -56,6 +56,11 @@ def build_tree():
         (TREE / "countries").mkdir(parents=True, exist_ok=True)
         for f in c_dir.glob("*.html"):
             shutil.copy2(f, TREE / "countries" / f.name)
+    gn_dir = HERE / "title-pages" / "genres"
+    if gn_dir.exists():
+        (TREE / "genres").mkdir(parents=True, exist_ok=True)
+        for f in gn_dir.glob("*.html"):
+            shutil.copy2(f, TREE / "genres" / f.name)
     g_dir = HERE / "root-files" / "guides"
     if g_dir.exists():
         (TREE / "guides").mkdir(parents=True, exist_ok=True)
