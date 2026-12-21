@@ -383,5 +383,45 @@
   "kind": "movie",
   "id": 8321,
   "title": "In Bruges"
+ },
+ {
+  "kind": "movie",
+  "id": 335984,
+  "title": "Blade Runner 2049"
+ },
+ {
+  "kind": "movie",
+  "id": 273481,
+  "title": "Sicario"
+ },
+ {
+  "kind": "movie",
+  "id": 264660,
+  "title": "Ex Machina"
+ },
+ {
+  "kind": "movie",
+  "id": 152601,
+  "title": "Her"
+ },
+ {
+  "kind": "movie",
+  "id": 9693,
+  "title": "Children of Men"
+ },
+ {
+  "kind": "movie",
+  "id": 275,
+  "title": "Fargo"
+ },
+ {
+  "kind": "movie",
+  "id": 115,
+  "title": "The Big Lebowski"
+ },
+ {
+  "kind": "movie",
+  "id": 38,
+  "title": "Eternal Sunshine of the Spotless Mind"
  }
 ]
