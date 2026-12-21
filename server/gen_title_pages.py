@@ -186,7 +186,7 @@ PAGE = """<!DOCTYPE html>
   <h2>{h2}</h2>
   {rows}
   <p class="foot">{foot}</p>
-  <p class="foot"><a href="/">{foot_link_label}</a> &middot; {lang_switch}</p>
+  <p class="foot"><a href="/">{foot_link_label}</a> &middot; {lang_switch} &middot; <a href="/about">{about_label}</a> &middot; <a href="/guides/">{guides_label}</a></p>
 </div>
 </body>
 </html>
@@ -219,7 +219,7 @@ HUB = """<!DOCTYPE html>
   <a class="cta" href="/">Open in Where to Where</a>
   {sections}
   <p class="foot">Availability checked {checked}. Watch-provider data by JustWatch (via TMDB). This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming line-ups change often — the live app re-checks on demand.</p>
-  <p class="foot"><a href="/countries/">All countries</a> &middot; <a href="/">Search any title in Where to Where</a></p>
+  <p class="foot"><a href="/countries/">All countries</a> &middot; <a href="/">Search any title in Where to Where</a> &middot; <a href="/about">About</a> &middot; <a href="/guides/">Guides</a></p>
 </div>
 </body>
 </html>
@@ -232,7 +232,7 @@ STR = {
         "kind_movie": "Movie", "kind_tv": "TV show",
         "cta": "Open in Where to Where",
         "h2": "Every country, every way",
-        "foot_link": "Search any other title in Where to Where",
+        "foot_link": "Search any other title in Where to Where", "about_label": "About", "guides_label": "Guides",
         "way_s": "Stream", "way_f": "Free", "way_r": "Rent", "way_b": "Buy",
         "title_tag": "Where to watch %s (%s) — by country | Where to Where",
         "meta_desc": "Where to watch %s (%s) in every country: streaming on %s and more. Full stream, free, rent and buy listings by country, checked daily.",
@@ -244,7 +244,7 @@ STR = {
         "kind_movie": "Película", "kind_tv": "Serie",
         "cta": "Abrir en Where to Where",
         "h2": "Todos los países, todas las formas",
-        "foot_link": "Busca cualquier otro título en Where to Where",
+        "foot_link": "Busca cualquier otro título en Where to Where", "about_label": "Acerca de", "guides_label": "Guías",
         "way_s": "Streaming", "way_f": "Gratis", "way_r": "Alquiler", "way_b": "Compra",
         "title_tag": "Dónde ver %s (%s) — por país | Where to Where",
         "meta_desc": "Dónde ver %s (%s) en cada país: streaming en %s y más. Listas completas de streaming, gratis, alquiler y compra por país, actualizadas a diario.",
@@ -479,7 +479,7 @@ def build():
                 h2=L["h2"],
                 rows="\n  ".join(rows_for(lang, codes, avail, names_l, hub_codes)),
                 foot=html.escape(L["foot"] % checked),
-                foot_link_label=L["foot_link"],
+                foot_link_label=L["foot_link"], about_label=L["about_label"], guides_label=L["guides_label"],
                 lang_switch='<a href="%s">%s</a>' % (other_url, L["lang_switch_label"]),
             )
             if lang == "en":
@@ -512,10 +512,20 @@ def build():
                 svc_counts[f] = svc_counts.get(f, 0) + 1
         top_svcs = sorted(svc_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
         intro = ("Where to watch in %s: %d catalog titles stream here, %d of them free. "
-                 "The biggest services are %s. Every listing is checked daily, and the full "
-                 "country-by-country table for each title is one tap away."
+                 "The biggest services are %s."
                  % (cname, len(stream_ids), len(free_ids),
                     ", ".join("%s (%d titles)" % kv for kv in top_svcs[:3]) or "—"))
+        def _ncountries(i):
+            return sum(1 for cell in title_by_id[i][1].values()
+                       if (cell.get("s") or cell.get("f") or cell.get("r") or cell.get("b")))
+        rare = sorted((i for i in ids if _ncountries(i) <= 5), key=lambda i: -(light_by_id[i].get("rating") or 0))[:2]
+        if rare:
+            intro += (" Some titles here are hard to find anywhere else: %s stream in "
+                      "five or fewer countries." % ", ".join(title_by_id[i][0]["title"] for i in rare))
+        if free_ids:
+            intro += " Free picks include %s." % ", ".join(light_by_id[i]["title"] for i in free_ids[:2])
+        intro += (" Every listing is checked daily, and the full country-by-country "
+                  "table for each title is one tap away.")
         sections = ""
         if free_ids:
             sections += '<h2>Free in %s</h2><div class="grid">%s</div>' % (
@@ -561,6 +571,13 @@ def build():
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
     sitemap.append("  <url><loc>%s/</loc><lastmod>%s</lastmod><changefreq>daily</changefreq></url>" % (BASE, today))
+    sitemap.append("  <url><loc>%s/about</loc><lastmod>%s</lastmod><changefreq>monthly</changefreq></url>" % (BASE, today))
+    guides_dir = HERE / "root-files" / "guides"
+    if guides_dir.exists():
+        sitemap.append("  <url><loc>%s/guides/</loc><lastmod>%s</lastmod><changefreq>monthly</changefreq></url>" % (BASE, today))
+        for gf in sorted(guides_dir.glob("*.html")):
+            if gf.stem != "index":
+                sitemap.append("  <url><loc>%s/guides/%s</loc><lastmod>%s</lastmod><changefreq>monthly</changefreq></url>" % (BASE, gf.stem, today))
     for tid in sorted(title_by_id):
         en_url = "%s/titles/%s" % (BASE, tid)
         es_url = "%s/es/titles/%s" % (BASE, tid)

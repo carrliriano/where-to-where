@@ -39,7 +39,7 @@ def build_tree():
     (TREE / "titles").mkdir(parents=True)
     for name in APP_FILES:
         shutil.copy2(HERE / "pages-app" / name, TREE / name)
-    for name in ("robots.txt", "llms.txt", "privacy.html", "ads.txt"):
+    for name in ("robots.txt", "llms.txt", "privacy.html", "ads.txt", "about.html"):
         shutil.copy2(HERE / "root-files" / name, TREE / name)
     key = (HERE / "title-pages" / "indexnow-key.txt").read_text(encoding="utf-8").strip()
     shutil.copy2(HERE / "title-pages" / "indexnow-key.txt", TREE / ("%s.txt" % key))
@@ -56,6 +56,11 @@ def build_tree():
         (TREE / "countries").mkdir(parents=True, exist_ok=True)
         for f in c_dir.glob("*.html"):
             shutil.copy2(f, TREE / "countries" / f.name)
+    g_dir = HERE / "root-files" / "guides"
+    if g_dir.exists():
+        (TREE / "guides").mkdir(parents=True, exist_ok=True)
+        for f in g_dir.glob("*.html"):
+            shutil.copy2(f, TREE / "guides" / f.name)
     shutil.copytree(HERE / "stubs" / "where-to-where", TREE / "where-to-where")
     return TREE
 
