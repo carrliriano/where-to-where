@@ -13,6 +13,10 @@ Pages generated:
 - One hub page per country with enough catalog coverage
   (title-pages/countries/<code>.html -> /countries/<code>) plus an
   index (title-pages/countries/index.html -> /countries/).
+- One hub page per genre with enough catalog coverage
+  (title-pages/genres/<slug>.html -> /genres/<slug>) plus an index
+  (title-pages/genres/index.html -> /genres/), and a "More like
+  this" row of same-genre titles on every title page.
 - sitemap.xml covering all of the above, with hreflang alternates on
   the title URLs.
 
@@ -31,6 +35,22 @@ PAGES = HERE / "pages-app"
 OUT = HERE / "title-pages"
 BASE = "https://wheretowhere.org"
 HUB_MIN_TITLES = 8
+
+# TMDB genre ids -> English names (movie + TV sets unioned).
+GENRES = {
+    28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy",
+    80: "Crime", 99: "Documentary", 18: "Drama", 10751: "Family",
+    14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music",
+    9648: "Mystery", 10749: "Romance", 878: "Science Fiction",
+    10770: "TV Movie", 53: "Thriller", 10752: "War", 37: "Western",
+    10759: "Action & Adventure", 10762: "Kids", 10763: "News",
+    10764: "Reality", 10765: "Sci-Fi & Fantasy", 10766: "Soap",
+    10767: "Talk", 10768: "War & Politics",
+}
+
+
+def genre_slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
 
 # Service search URLs, mirroring SVC_SEARCH in the app template
 # (only services whose public search URL was verified to resolve).
@@ -177,6 +197,7 @@ PAGE = """<!DOCTYPE html>
     <div>
       <h1>{h1}</h1>
       <p class="k">{kind_label} &middot; {year}{rating}</p>
+      {genres_line}
       <p class="ov">{overview}</p>
       <a class="cta" href="/?t={tid}">{cta_label}</a>
       <p class="stats">{stats}</p>
@@ -185,8 +206,9 @@ PAGE = """<!DOCTYPE html>
   </div>
   <h2>{h2}</h2>
   {rows}
+  {related}
   <p class="foot">{foot}</p>
-  <p class="foot"><a href="/">{foot_link_label}</a> &middot; {lang_switch} &middot; <a href="/about">{about_label}</a> &middot; <a href="/guides/">{guides_label}</a></p>
+  <p class="foot"><a href="/">{foot_link_label}</a> &middot; {lang_switch} &middot; <a href="/about">{about_label}</a> &middot; <a href="/guides/">{guides_label}</a> &middot; <a href="/genres/">{genres_label}</a></p>
 </div>
 </body>
 </html>
@@ -219,7 +241,7 @@ HUB = """<!DOCTYPE html>
   <a class="cta" href="/">Open in Where to Where</a>
   {sections}
   <p class="foot">Availability checked {checked}. Watch-provider data by JustWatch (via TMDB). This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming line-ups change often — the live app re-checks on demand.</p>
-  <p class="foot"><a href="/countries/">All countries</a> &middot; <a href="/">Search any title in Where to Where</a> &middot; <a href="/about">About</a> &middot; <a href="/guides/">Guides</a></p>
+  <p class="foot"><a href="/countries/">All countries</a> &middot; <a href="/genres/">All genres</a> &middot; <a href="/">Search any title in Where to Where</a> &middot; <a href="/about">About</a> &middot; <a href="/guides/">Guides</a></p>
 </div>
 </body>
 </html>
@@ -233,6 +255,7 @@ STR = {
         "cta": "Open in Where to Where",
         "h2": "Every country, every way",
         "foot_link": "Search any other title in Where to Where", "about_label": "About", "guides_label": "Guides",
+        "related": "More like this", "genres_label": "Genres",
         "way_s": "Stream", "way_f": "Free", "way_r": "Rent", "way_b": "Buy",
         "title_tag": "Where to watch %s (%s) — by country | Where to Where",
         "meta_desc": "Where to watch %s (%s) in every country: streaming on %s and more. Full stream, free, rent and buy listings by country, checked daily.",
@@ -245,6 +268,7 @@ STR = {
         "cta": "Abrir en Where to Where",
         "h2": "Todos los países, todas las formas",
         "foot_link": "Busca cualquier otro título en Where to Where", "about_label": "Acerca de", "guides_label": "Guías",
+        "related": "Títulos similares", "genres_label": "Géneros",
         "way_s": "Streaming", "way_f": "Gratis", "way_r": "Alquiler", "way_b": "Compra",
         "title_tag": "Dónde ver %s (%s) — por país | Where to Where",
         "meta_desc": "Dónde ver %s (%s) en cada país: streaming en %s y más. Listas completas de streaming, gratis, alquiler y compra por país, actualizadas a diario.",
@@ -415,7 +439,47 @@ def build():
     OUT.mkdir(exist_ok=True)
     (OUT / "es").mkdir(exist_ok=True)
     (OUT / "countries").mkdir(exist_ok=True)
+    (OUT / "genres").mkdir(exist_ok=True)
     made = {}
+
+    # Genre coverage across the offer-bearing catalog (for hubs and
+    # for the genre links on title pages).
+    genre_map = {}
+    for _tid2, (_t2, _a2) in title_by_id.items():
+        for _g in (_t2.get("g") or []):
+            if _g in GENRES:
+                genre_map.setdefault(_g, []).append(_tid2)
+    hub_genres = {g for g, ids in genre_map.items() if len(ids) >= HUB_MIN_TITLES}
+
+    def tile_html_for(t, prefix=""):
+        p = t.get("poster")
+        img = ('<img src="%s" alt="%s poster" loading="lazy" />' % (html.escape(p, quote=True), html.escape(t["title"], quote=True))) if p else \
+              ('<div class="ph">%s</div>' % html.escape(t["title"]))
+        return '<a class="tile" href="/%stitles/%s">%s<span>%s (%s)</span></a>' % (
+            prefix, html.escape(t["id"], quote=True), img, html.escape(t["title"]), html.escape(str(t.get("year") or "")))
+
+    light_index = {t["id"]: i for i, t in enumerate(light)}
+
+    def related_for(tid, t):
+        gs = set(t.get("g") or [])
+        if not gs:
+            return []
+        scored = []
+        for oid, (ot, oavail) in title_by_id.items():
+            if oid == tid:
+                continue
+            shared = len(gs & set(ot.get("g") or []))
+            # Unreleased / barely-rated titles (the trending head is
+            # full of next year's) make poor recommendations.
+            if shared and (ot.get("rating") or 0) >= 5.5:
+                # Within a shared-genre tier, the catalog's own order
+                # (trending, then popular, then the rest) is the
+                # popularity signal; Editor's picks float to the top
+                # of their tier. Raw TMDB rating alone ranks obscure
+                # small-vote titles first, so it is not used here.
+                scored.append((-shared, light_index.get(oid, 9999) - (300 if ot.get("ed") else 0), ot["title"], oid))
+        scored.sort()
+        return [title_by_id[oid][0] for _s, _p, _n, oid in scored[:8]]
 
     for tid, (t, avail) in title_by_id.items():
         title = t["title"]
@@ -456,6 +520,12 @@ def build():
                            '<meta name="twitter:image" content="%s" />\n'
                            % (html.escape(L["title_tag"] % (title, year), quote=True),
                               html.escape(meta_desc, quote=True), html.escape(poster, quote=True)))
+            g_links = ['<a href="/genres/%s">%s</a>' % (genre_slug(GENRES[g]), GENRES[g])
+                       for g in (t.get("g") or []) if g in hub_genres]
+            genres_line = ('<p class="k">%s: %s</p>' % (L["genres_label"], " &middot; ".join(g_links))) if g_links else ""
+            rel = related_for(tid, t)
+            related_html = ('<h2>%s</h2><div class="grid">%s</div>' % (
+                L["related"], "".join(tile_html_for(rt, "" if lang == "en" else "es/") for rt in rel))) if rel else ""
             page = PAGE.format(
                 lang=lang,
                 title_tag=html.escape(L["title_tag"] % (title, year), quote=True),
@@ -478,8 +548,10 @@ def build():
                 summary=html.escape(summary),
                 h2=L["h2"],
                 rows="\n  ".join(rows_for(lang, codes, avail, names_l, hub_codes)),
+                genres_line=genres_line,
+                related=related_html,
                 foot=html.escape(L["foot"] % checked),
-                foot_link_label=L["foot_link"], about_label=L["about_label"], guides_label=L["guides_label"],
+                foot_link_label=L["foot_link"], about_label=L["about_label"], guides_label=L["guides_label"], genres_label=L["genres_label"],
                 lang_switch='<a href="%s">%s</a>' % (other_url, L["lang_switch_label"]),
             )
             if lang == "en":
@@ -491,12 +563,6 @@ def build():
             path.write_text(page, encoding="utf-8")
 
     # ---- Country hubs ----
-    def tile_html_for(t):
-        p = t.get("poster")
-        img = ('<img src="%s" alt="%s poster" loading="lazy" />' % (html.escape(p, quote=True), html.escape(t["title"], quote=True))) if p else \
-              ('<div class="ph">%s</div>' % html.escape(t["title"]))
-        return '<a class="tile" href="/titles/%s">%s<span>%s (%s)</span></a>' % (
-            html.escape(t["id"], quote=True), img, html.escape(t["title"]), html.escape(str(t.get("year") or "")))
     hub_entries = []
     light_by_id = {t["id"]: t for t in light}
     for code in sorted(coverage, key=lambda c: names_en.get(c, c)):
@@ -567,6 +633,58 @@ def build():
         (OUT / "countries" / "index.html").write_text(page, encoding="utf-8")
         made["countries"] = hashlib.sha256(page.encode("utf-8")).hexdigest()
 
+    # ---- Genre hubs ----
+    genre_entries = []
+    for g in sorted(genre_map, key=lambda gg: GENRES[gg]):
+        ids = genre_map[g]
+        if len(ids) < HUB_MIN_TITLES:
+            continue
+        gname = GENRES[g]
+        slug = genre_slug(gname)
+        by_rating = sorted(ids, key=lambda i: -(light_by_id[i].get("rating") or 0))
+        free_ids = [i for i in by_rating
+                    if any((cell.get("f") or []) for cell in title_by_id[i][1].values())]
+        n_movies = sum(1 for i in ids if light_by_id[i]["kind"] == "movie")
+        intro = ("%s on Where to Where: %d catalog titles — %d movies and %d TV shows — "
+                 "each with a full country-by-country table of where to stream, rent, buy "
+                 "or watch free. %d of them are free somewhere right now."
+                 % (gname, len(ids), n_movies, len(ids) - n_movies, len(free_ids)))
+        sections = '<h2>Highest rated</h2><div class="grid">%s</div>' % (
+            "".join(tile_html_for(light_by_id[i]) for i in by_rating[:24]))
+        if free_ids:
+            sections += '<h2>Free somewhere</h2><div class="grid">%s</div>' % (
+                "".join(tile_html_for(light_by_id[i]) for i in free_ids[:24]))
+        page = HUB.format(
+            title_tag=html.escape("Where to watch %s — movies & TV by country | Where to Where" % gname, quote=True),
+            meta_desc=html.escape("%s: %d titles in the catalog with full stream, free, rent and buy listings by country — %d free somewhere. Checked daily." % (gname, len(ids), len(free_ids)), quote=True),
+            canonical="%s/genres/%s" % (BASE, slug),
+            css=CSS,
+            h1=html.escape("%s — where to watch" % gname),
+            intro=html.escape(intro),
+            sections=sections,
+            checked=html.escape(checked),
+        )
+        (OUT / "genres" / ("%s.html" % slug)).write_text(page, encoding="utf-8")
+        made["genres/" + slug] = hashlib.sha256(page.encode("utf-8")).hexdigest()
+        genre_entries.append((slug, gname, len(ids), len(free_ids)))
+    if genre_entries:
+        items = "".join(
+            '<div class="row"><span class="cname"><a href="/genres/%s">%s</a></span>'
+            '<span class="cvals">%d titles in the catalog &middot; %d free somewhere</span></div>'
+            % (slug, html.escape(gname), n, nf) for slug, gname, n, nf in genre_entries)
+        page = HUB.format(
+            title_tag="Where to watch by genre | Where to Where",
+            meta_desc="Pick a genre to browse the Where to Where catalog: what streams where, and what is free where — checked daily.",
+            canonical="%s/genres/" % BASE,
+            css=CSS,
+            h1="Where to watch, by genre",
+            intro="Every genre with solid catalog coverage gets its own page: the highest-rated titles and the ones that are free somewhere, each with its full country-by-country table one tap away.",
+            sections=items,
+            checked=html.escape(checked),
+        )
+        (OUT / "genres" / "index.html").write_text(page, encoding="utf-8")
+        made["genres"] = hashlib.sha256(page.encode("utf-8")).hexdigest()
+
     today = date.today().isoformat()
     sitemap = ['<?xml version="1.0" encoding="UTF-8"?>',
                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
@@ -590,6 +708,9 @@ def build():
     for p in sorted(k for k in made if k.startswith("countries")):
         loc = "%s/countries/" % BASE if p == "countries" else "%s/%s" % (BASE, p)
         sitemap.append("  <url><loc>%s</loc><lastmod>%s</lastmod><changefreq>daily</changefreq></url>" % (loc, today))
+    for p in sorted(k for k in made if k.startswith("genres")):
+        loc = "%s/genres/" % BASE if p == "genres" else "%s/%s" % (BASE, p)
+        sitemap.append("  <url><loc>%s</loc><lastmod>%s</lastmod><changefreq>weekly</changefreq></url>" % (loc, today))
     sitemap.append("</urlset>")
     (OUT / "sitemap.xml").write_text("\n".join(sitemap) + "\n", encoding="utf-8")
     (OUT / "manifest.json").write_text(json.dumps(made, indent=1, sort_keys=True), encoding="utf-8")
