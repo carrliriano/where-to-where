@@ -588,7 +588,8 @@ def build():
                            '<xhtml:link rel="alternate" hreflang="x-default" href="%s"/></url>'
                            % (u, today, en_url, es_url, en_url))
     for p in sorted(k for k in made if k.startswith("countries")):
-        sitemap.append("  <url><loc>%s/%s</loc><lastmod>%s</lastmod><changefreq>daily</changefreq></url>" % (BASE, p, today))
+        loc = "%s/countries/" % BASE if p == "countries" else "%s/%s" % (BASE, p)
+        sitemap.append("  <url><loc>%s</loc><lastmod>%s</lastmod><changefreq>daily</changefreq></url>" % (loc, today))
     sitemap.append("</urlset>")
     (OUT / "sitemap.xml").write_text("\n".join(sitemap) + "\n", encoding="utf-8")
     (OUT / "manifest.json").write_text(json.dumps(made, indent=1, sort_keys=True), encoding="utf-8")
