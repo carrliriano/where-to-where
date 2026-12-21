@@ -218,5 +218,35 @@
   "kind": "movie",
   "id": 65754,
   "title": "The Girl with the Dragon Tattoo"
+ },
+ {
+  "kind": "movie",
+  "id": 16869,
+  "title": "Inglourious Basterds"
+ },
+ {
+  "kind": "movie",
+  "id": 500,
+  "title": "Reservoir Dogs"
+ },
+ {
+  "kind": "movie",
+  "id": 24,
+  "title": "Kill Bill: Vol. 1"
+ },
+ {
+  "kind": "movie",
+  "id": 393,
+  "title": "Kill Bill: Vol. 2"
+ },
+ {
+  "kind": "movie",
+  "id": 273248,
+  "title": "The Hateful Eight"
+ },
+ {
+  "kind": "movie",
+  "id": 466272,
+  "title": "Once Upon a Time in... Hollywood"
  }
 ]
