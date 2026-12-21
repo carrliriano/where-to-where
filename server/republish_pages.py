@@ -84,6 +84,23 @@ PALETTE = [
 API_URL = "https://api.wheretowhere.org"
 REF_BLOCK = "var SERVER_TITLES = window.WTW_CATALOG || [];"
 
+# Editor's recommend picks (Carlos, Dec 21, 2026): editors-picks.json
+# is the curated list, in display order. Entries get an "ed" rank
+# (1-based) so the app can build the homepage's top row in exactly
+# that order; refresh.py guarantees every pick is in the catalog.
+EDITORS_PICKS = HERE / "editors-picks.json"
+
+
+def _editor_ranks():
+    try:
+        picks = json.loads(EDITORS_PICKS.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return {(p["kind"], int(p["id"])): i + 1 for i, p in enumerate(picks)}
+
+
+EDITOR_RANK = _editor_ranks()
+
 
 def merge_stream(offers):
     """flatrate + ads, deduped, flatrate order first."""
@@ -135,6 +152,9 @@ def to_embedded(title, existing):
         "jw": None,
         "avail": avail,
     }
+    rank = EDITOR_RANK.get((title.get("media_type"), tmdb_id))
+    if rank:
+        entry["ed"] = rank
     if title.get("lite"):
         entry["lite"] = True
     return entry
@@ -396,6 +416,16 @@ def main():
     if len(ids) != len(set(ids)):
         dupes = sorted({i for i in ids if ids.count(i) > 1})
         errors.append(f"embedded ids not unique: {dupes[:5]}")
+    # Editor's recommend: every curated pick must be embedded with its
+    # exact rank, or the homepage's top row would silently lose it.
+    if EDITOR_RANK:
+        have_ed = {(e.get("kind"), e["tmdb"]) for e in embedded if e.get("ed")}
+        missing = sorted(k for k in EDITOR_RANK if k not in have_ed)
+        if missing:
+            errors.append(f"editor picks missing from catalog: {missing}")
+        ranks = sorted(e["ed"] for e in embedded if e.get("ed"))
+        if ranks != list(range(1, len(EDITOR_RANK) + 1)):
+            errors.append(f"editor ranks wrong: {ranks}")
     if API_URL not in template:
         errors.append("live-server URL missing from template")
 

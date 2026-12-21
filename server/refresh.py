@@ -84,6 +84,31 @@ def main(full_limit=FULL_LIMIT, popular_pages=POPULAR_PAGES,
     free_new = _dedupe(_round_robin(free_lists), seen)[:FREE_CAP]
     pool += free_new
     print(f"free enrichment: +{len(free_new)} titles")
+    # Editor's recommend row (Carlos, Dec 21, 2026): the curated picks
+    # in editors-picks.json must always be in the catalog, so the
+    # homepage's top row never depends on the daily trending/popular
+    # churn. Picks already in the pool keep their place; missing ones
+    # are fetched by id and appended — display order comes from the
+    # "ed" rank republish_pages.py stamps on, not catalog position.
+    try:
+        with open(os.path.join(HERE, "editors-picks.json")) as f:
+            picks = json.load(f)
+    except Exception as e:
+        print(f"editor picks unreadable, skipped: {e}")
+        picks = []
+    have = {(t["media_type"], t["id"]) for t in pool}
+    added = 0
+    for p in picks:
+        key = (p["kind"], int(p["id"]))
+        if key in have:
+            continue
+        try:
+            pool.append(tmdb_client.details(key[1], key[0]))
+            have.add(key)
+            added += 1
+        except Exception as e:
+            print(f"editor pick skip {key}: {e}")
+    print(f"editor picks: {len(picks)} curated, +{added} fetched by id")
     catalog = []
     for t in pool[:full_limit]:
         try:

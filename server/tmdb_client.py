@@ -91,6 +91,23 @@ def _listed(media_type, endpoint, pages):
     return out
 
 
+def details(tmdb_id, media_type):
+    """One title's catalog entry by id. Used for the curated Editor's
+    recommend picks (editors-picks.json), which must be in the catalog
+    even when TMDB's trending/popular lists don't carry them."""
+    r = get(f"/{media_type}/{tmdb_id}")
+    return {
+        "id": r.get("id"),
+        "media_type": media_type,
+        "title": r.get("title") or r.get("name"),
+        "year": (r.get("release_date") or r.get("first_air_date") or "")[:4],
+        "rating": r.get("vote_average"),
+        "overview": (r.get("overview") or "")[:400],
+        "poster": ("https://image.tmdb.org/t/p/w342" + r["poster_path"]) if r.get("poster_path") else None,
+        "genres": [g["id"] for g in r.get("genres") or []],
+        "original_language": r.get("original_language") or "",
+    }
+
 def popular(media_type, pages=1):
     return _listed(media_type, "popular", pages)
 
