@@ -283,6 +283,8 @@ def main():
     light = []
     for t, e in zip(titles, embedded):
         hd = {"overview": t.get("overview")}
+        if t.get("saga"):
+            hd["saga"] = t["saga"]
         if not t.get("lite"):
             hd["avail"] = e["avail"]
         heavy[e["id"]] = hd
@@ -323,6 +325,8 @@ def main():
     heavy_enc = {}
     for _tid, _hd in heavy.items():
         _e = {"overview": _hd.get("overview")}
+        if "saga" in _hd:
+            _e["saga"] = _hd["saga"]
         if "avail" in _hd:
             _e["avail"] = _enc(_hd["avail"])
         heavy_enc[_tid] = _e
@@ -330,6 +334,8 @@ def main():
     heavy_check = {}
     for _tid, _e in heavy_enc.items():
         _c = {"overview": _e.get("overview")}
+        if "saga" in _e:
+            _c["saga"] = _e["saga"]
         if "avail" in _e:
             _c["avail"] = _dec(_e["avail"])
         heavy_check[_tid] = _c
