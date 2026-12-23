@@ -45,6 +45,41 @@ def _dedupe(titles, seen):
     return out
 
 
+def _saga_for(movie_id, cache):
+    """TMDB collection ("saga") for a movie: {name, parts:[{id, title,
+    year, poster}]} with parts in release order. Returns None when the
+    movie belongs to no collection or the collection has <2 parts.
+    Collections are cached per run — saga siblings share one fetch."""
+    raw = tmdb_client.get(f"/movie/{movie_id}")
+    coll = raw.get("belongs_to_collection")
+    if not coll:
+        return None
+    cid = coll["id"]
+    if cid not in cache:
+        try:
+            cdoc = tmdb_client.get(f"/collection/{cid}")
+        except Exception:
+            cdoc = {}
+        parts = []
+        for p in cdoc.get("parts") or []:
+            date = p.get("release_date") or ""
+            parts.append({
+                "id": p["id"],
+                "title": p.get("title") or "",
+                "year": date[:4],
+                "date": date,
+                "poster": ("https://image.tmdb.org/t/p/w185" + p["poster_path"])
+                          if p.get("poster_path") else None,
+            })
+        parts.sort(key=lambda p: (p["date"] or "9999", p["id"]))
+        for p in parts:
+            del p["date"]
+        cache[cid] = {"name": cdoc.get("name") or coll.get("name") or "",
+                      "parts": parts}
+    saga = cache[cid]
+    return saga if len(saga["parts"]) >= 2 else None
+
+
 def _round_robin(lists):
     out, i = [], 0
     while True:
@@ -110,10 +145,18 @@ def main(full_limit=FULL_LIMIT, popular_pages=POPULAR_PAGES,
             print(f"editor pick skip {key}: {e}")
     print(f"editor picks: {len(picks)} curated, +{added} fetched by id")
     catalog = []
+    coll_cache = {}
     for t in pool[:full_limit]:
         try:
             t = dict(t)
             t["providers"] = tmdb_client.providers(t["id"], t["media_type"])
+            if t["media_type"] == "movie":
+                try:
+                    saga = _saga_for(t["id"], coll_cache)
+                    if saga:
+                        t["saga"] = saga
+                except Exception as e:
+                    print(f"saga skip {t['id']} {t['title']}: {e}")
             catalog.append(t)
             print(f"ok {t['media_type']} {t['id']} {t['title']}: "
                   f"{len(t['providers'])} countries")
